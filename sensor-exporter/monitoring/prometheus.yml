@@ -1,0 +1,10 @@
+global:
+  scrape_interval: 5s
+  scrape_timeout: 4s
+
+scrape_configs:
+  - job_name: android_sensors
+    static_configs:
+      # Prometheus shares the Android network namespace through network_mode:
+      # host, so this talks directly to the exporter in Termux.
+      - targets: ["127.0.0.1:9101"]

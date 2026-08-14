@@ -1,0 +1,1 @@
+adb logcat -c && adb shell am broadcast -n br.com.homeserver.apps/.ExportAppsReceiver -a br.com.homeserver.apps.EXPORTAR_APPS >/dev/null && adb logcat -d -v raw -s AppsInstalados:I | sed '/^---------/d' | column -t -s '|' -o '  '
