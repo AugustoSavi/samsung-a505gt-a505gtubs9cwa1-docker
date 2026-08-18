@@ -33,6 +33,76 @@ normal para sensores de evento e gesto — por exemplo `Significant Motion`,
 quando o respectivo evento ocorre. As leituras numéricas recebidas continuam
 em `android_sensor_value`.
 
+## Métricas de infraestrutura
+
+Além da Termux:API, o processo lê fontes locais do kernel (`/proc`, `/sys` e
+`statvfs`) a cada ciclo. Portanto, ele deve continuar rodando no host/Termux,
+e não dentro de um container, para enxergar as métricas reais do aparelho.
+
+As principais famílias são:
+
+- CPU: `host_cpu_usage_percent{cpu}`, `host_cpu_time_percent{cpu,mode}`
+  (inclui `iowait`), `host_cpu_frequency_hertz{cpu,type}`,
+  `host_cpu_load_average{period}` e
+  `host_cpu_throttle_events_total` quando o kernel disponibiliza os contadores.
+- Temperatura: `host_thermal_zone_temperature_celsius{zone,type}` para as
+  zonas que o Android autorizar ler.
+- Memória: `host_memory_bytes{type="total|available|used|buffers|cached|swap_*"}`
+  e PSI em `host_memory_pressure_avg` e
+  `host_memory_pressure_seconds_total`, quando `/proc/pressure/memory` existe.
+- Armazenamento: `host_filesystem_size_bytes` e
+  `host_filesystem_usage_percent` por ponto de montagem; I/O por dispositivo em
+  `host_disk_bytes_total`, `host_disk_operations_total`,
+  `host_disk_io_time_seconds_total` e a latência intervalar estimada em
+  `host_disk_average_io_latency_seconds`. No Grafana, aplique `rate(...[5m])` aos
+  contadores para obter leitura/escrita por segundo.
+- Rede: `host_network_bytes_total`, `host_network_packets_total`,
+  `host_network_errors_total` e `host_network_dropped_total` por interface.
+- Sistema: `host_uptime_seconds`, `host_processes{state}`,
+  `host_tcp_connections{state="established"}` e `host_info` (kernel, modelo,
+  arquitetura e hostname).
+
+`host_collector_up` e `host_collector_last_update_timestamp_seconds` indicam a
+saúde dessa coleta. Alguns fabricantes restringem arquivos de temperatura,
+frequência ou throttling; nesse caso somente a série indisponível deixa de ser
+emitida, sem interromper as demais métricas.
+
+## Docker e serviços HTTP
+
+Se o comando `docker` estiver disponível para o usuário do Termux, o exporter
+também publica `docker_containers{state}` e, por container,
+`docker_container_up`, `docker_container_cpu_percent`,
+`docker_container_memory_usage_bytes`, `docker_container_network_bytes_total`,
+`docker_container_block_io_bytes_total`,
+`docker_container_restarts_total` e
+`docker_container_started_timestamp_seconds`. A saúde do acesso fica em
+`docker_collector_up`.
+
+Para apontar para outro binário/contexto Docker ou desativar esse coletor:
+
+```sh
+python ~/sensor-exporter/sensor-exporter.py \
+  --docker-command '/caminho/para/docker --context local'
+
+python ~/sensor-exporter/sensor-exporter.py --disable-docker
+```
+
+Por padrão, são testados `http://127.0.0.1:9090/-/ready` (Prometheus) e
+`http://127.0.0.1:3000/api/health` (Grafana). As métricas são
+`service_up{service}`, `service_request_duration_seconds{service}` e
+`service_http_status_code{service}`. Acrescente ou substitua endpoints assim:
+
+```sh
+python ~/sensor-exporter/sensor-exporter.py \
+  --service-url app=http://127.0.0.1:8080/health \
+  --service-url prometheus=http://127.0.0.1:9090/-/ready
+```
+
+Também é possível usar a variável
+`SENSOR_EXPORTER_SERVICE_URLS='app=http://127.0.0.1:8080/health,api=http://127.0.0.1:8000/ready'`.
+URLs não são usadas como labels, evitando vazar eventuais credenciais de um
+endpoint na página `/metrics`.
+
 ## Bateria
 
 Bateria não aparece em `termux-sensor -l`: é uma fonte Android separada, lida

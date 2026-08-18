@@ -1,0 +1,32 @@
+name: pihole
+
+services:
+  pihole:
+    container_name: pihole
+    hostname: pihole
+    image: pihole/pihole:latest
+    restart: unless-stopped
+    # Evita a bridge do Docker, que pode ter tráfego bloqueado pelo Android.
+    network_mode: host
+    environment:
+      TZ: "${TZ:?Defina TZ no arquivo .env}"
+      FTLCONF_webserver_api_password: "${PIHOLE_PASSWORD:?Defina PIHOLE_PASSWORD no arquivo .env}"
+      # No modo host, atende DNS somente pela interface Wi-Fi local, não pelo Tailscale.
+      FTLCONF_dns_listeningMode: "SINGLE"
+      FTLCONF_dns_interface: "wlan0"
+      # Painel HTTP fora da porta 80 para evitar conflito com outros serviços.
+      FTLCONF_webserver_port: "8081"
+      PIHOLE_UID: "${PIHOLE_UID}"
+      PIHOLE_GID: "${PIHOLE_GID}"
+    volumes:
+      # Não use bind mounts em ~/ no Android/Termux: o fscrypt pode impedir o acesso do contêiner.
+      - pihole-data:/etc/pihole
+    healthcheck:
+      test: ["CMD-SHELL", "pihole status || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+volumes:
+  pihole-data:

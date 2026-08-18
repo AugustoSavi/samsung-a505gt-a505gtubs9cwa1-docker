@@ -1,3 +1,8 @@
 /KERNEL/*/toolchains/*
 
 APKs/*.apk
+
+# Segredos locais
+.env
+
+__pycache__
