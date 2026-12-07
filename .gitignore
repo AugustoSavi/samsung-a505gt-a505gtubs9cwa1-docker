@@ -4,5 +4,6 @@ APKs/*.apk
 
 # Segredos locais
 .env
+/dashboard/.env
 
 __pycache__
