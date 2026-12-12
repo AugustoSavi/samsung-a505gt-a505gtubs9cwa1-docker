@@ -1,0 +1,43 @@
+#!/data/data/com.termux/files/usr/bin/bash
+# Termux:Boot - sobe o k3s nativo depois que o Wi-Fi conecta.
+# Instale em ~/.termux/boot/60-k3s (veja termux-boot/README.md).
+
+set -u
+
+HOME_DIR=/data/data/com.termux/files/home
+PREFIX=/data/data/com.termux/files/usr
+SU="$PREFIX/bin/su"
+IP=/system/bin/ip
+LOG="$HOME_DIR/k3s-boot.log"
+
+exec >>"$LOG" 2>&1
+
+echo "=== $(date '+%F %T') 60-k3s ==="
+
+# O flannel usa wlan0 e o k3s anuncia o IP dela: espera o Wi-Fi ter endereco.
+for _ in $(seq 1 60); do
+  "$IP" -4 -o addr show wlan0 2>/dev/null | grep -q 'inet ' && break
+  sleep 5
+done
+
+if ! "$IP" -4 -o addr show wlan0 2>/dev/null | grep -q 'inet '; then
+  echo "ERRO: wlan0 sem IPv4; veja /data/k3s/k3s.log depois"
+  exit 1
+fi
+
+"$SU" -c "/data/k3s/run-k3s.sh" || {
+  echo "ERRO: run-k3s.sh falhou"
+  exit 1
+}
+
+# Aguarda o node ficar Ready (primeiro boot baixa imagens e demora mais).
+for _ in $(seq 1 60); do
+  if "$SU" -c "/data/k3s/bin/k3s kubectl --kubeconfig /data/k3s/kubeconfig.yaml get node a50 --no-headers" 2>/dev/null | grep -q ' Ready '; then
+    echo "k3s pronto"
+    exit 0
+  fi
+  sleep 5
+done
+
+echo "ERRO: k3s nao ficou Ready; veja /data/k3s/k3s.log"
+exit 1

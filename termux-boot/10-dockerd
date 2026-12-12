@@ -1,0 +1,32 @@
+#!/data/data/com.termux/files/usr/bin/bash
+# Termux:Boot - inicia o dockerd antes dos serviços Docker.
+# Instale em ~/.termux/boot/10-dockerd (veja termux-boot/README.md).
+
+set -u
+
+HOME_DIR=/data/data/com.termux/files/home
+PREFIX=/data/data/com.termux/files/usr
+DOCKER="$PREFIX/bin/docker"
+SOCK="$PREFIX/var/run/docker.sock"
+
+exec >>"$HOME_DIR/boot.log" 2>&1
+
+echo "=== $(date '+%F %T') 10-dockerd ==="
+
+for _ in $(seq 1 3); do
+  if DOCKER_HOST="unix://$SOCK" "$DOCKER" info >/dev/null 2>&1; then
+    echo "dockerd já está respondendo"
+    exit 0
+  fi
+
+  "$PREFIX/bin/su" -c "$HOME_DIR/start-docker.sh"
+  sleep 2
+done
+
+if DOCKER_HOST="unix://$SOCK" "$DOCKER" info >/dev/null 2>&1; then
+  echo "dockerd pronto"
+  exit 0
+fi
+
+echo "ERRO: dockerd não iniciou; veja ~/dockerd.log"
+exit 1

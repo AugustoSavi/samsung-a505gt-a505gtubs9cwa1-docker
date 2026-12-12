@@ -13,11 +13,10 @@ O Compose usa a rede do host (`network_mode: host`), portanto não há mapeament
 
 ## Instalação
 
-No servidor:
+No Termux (a pasta foi copiada para `~/pihole`):
 
 ```bash
-cd /data/docker/pihole
-# ou entre nesta pasta se o repositório estiver em outro local
+cd ~/pihole
 cp .env.example .env
 chmod 600 .env
 ```
@@ -34,7 +33,7 @@ docker compose logs -f pihole
 
 Abra `http://IP_DO_SERVIDOR:8081/admin/` e entre com a senha definida. Descubra o IP local do servidor com `ip -br addr` (em muitos ambientes Android também pode ser o IP exibido pelo roteador na lista de clientes).
 
-Os dados persistentes ficam no volume Docker `pihole-data`. Ele evita o erro `Required key not available` que pode ocorrer ao montar diretórios de `~/` no Android/Termux. Para inspecioná-lo, use `sudo docker volume inspect pihole_pihole-data`; não o remova ao atualizar a imagem. Para atualizar a imagem:
+Os dados persistentes ficam no volume Docker `pihole-data`. Ele evita o erro `Required key not available` que pode ocorrer ao montar diretórios de `~/` no Android/Termux. Para inspecioná-lo, use `docker volume inspect pihole_pihole-data`; não o remova ao atualizar a imagem. Para atualizar a imagem:
 
 ```bash
 docker compose pull
@@ -71,7 +70,7 @@ Também abra o painel e confirme que novas consultas aparecem em **Query Log**.
 Antes de subir, ou se o Docker informar que não consegue publicar a porta, identifique o processo:
 
 ```bash
-sudo ./validar-portas.sh
+./validar-portas.sh
 ```
 
 O script mostra o processo que está escutando em `53/TCP`, `53/UDP` ou `8081/TCP`; se a porta vier de um contêiner Docker, também tenta mostrar o nome do contêiner. Libere ou reconfigure o serviço que já está usando a porta `53` (por exemplo, outro resolvedor DNS). Não altere o mapeamento para `5353:53` se a intenção é atender a rede normalmente: clientes DNS convencionais não consultam essa porta. Se não for possível liberar a porta no host, a alternativa correta é dar ao Pi-hole um IP próprio na LAN com uma rede `macvlan`, o que exige conhecer a sub-rede e o gateway do roteador.
@@ -89,3 +88,9 @@ sudo ./configurar-rota-android.sh
 O script localiza o gateway da interface física nas tabelas de rota do Android e cria uma tabela exclusiva para a sub-rede Docker. Ele também adiciona NAT e encaminhamento limitados a essa sub-rede, necessários quando o Docker foi iniciado com `--iptables=false`. Ele não muda a rota padrão nem as tabelas do Tailscale, portanto não redireciona o tráfego dos aplicativos do telefone. O endereço do aparelho, por exemplo `192.168.10.3/24`, não prova que o gateway seja `192.168.10.1`; confirme com `ip -4 route show table all`.
 
 As regras precisam ser reaplicadas após reiniciar o telefone ou trocar de rede Wi-Fi. Se você executou uma versão anterior do script que criou a regra global `30000: from all lookup main`, remova-a antes: `sudo ip -4 rule del pref 30000`.
+
+## Inicialização no boot (Termux)
+
+O script `termux-boot/40-pihole` sobe o Pi-hole depois do `dockerd` e do stack
+de monitoring. A instalação dos scripts do Termux:Boot está em
+[`termux-boot/README.md`](../termux-boot/README.md).

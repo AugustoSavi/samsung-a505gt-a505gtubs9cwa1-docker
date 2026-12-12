@@ -160,22 +160,13 @@ exemplo, acrescente `--interval 1`; isso aumenta consumo de bateria e dados.
 
 ## Inicialização após boot
 
-Depois de testar manualmente, crie este script para o Termux:Boot:
+O script `termux-boot/20-sensor-exporter` inicia o exporter com o host padrão
+(`127.0.0.1`), que é o correto quando o Prometheus roda no mesmo celular. A
+instalação dos scripts do Termux:Boot está em
+[`termux-boot/README.md`](../termux-boot/README.md).
 
-```sh
-cat > ~/.termux/boot/20-sensor-exporter <<'EOF'
-#!/data/data/com.termux/files/usr/bin/sh
-
-sleep 20
-exec /data/data/com.termux/files/usr/bin/python \
-  /data/data/com.termux/files/home/sensor-exporter/sensor-exporter.py \
-  --host 0.0.0.0 \
-  >> /data/data/com.termux/files/home/sensor-exporter/exporter.log 2>&1
-EOF
-chmod 700 ~/.termux/boot/20-sensor-exporter
-```
-
-Não use `sudo` nesse script.
+Não use `sudo` nesse script: o exporter precisa rodar como o usuário do Termux
+para acessar o Termux:API.
 
 ## Configuração do Prometheus
 

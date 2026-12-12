@@ -1,0 +1,32 @@
+#!/data/data/com.termux/files/usr/bin/bash
+# Termux:Boot - sobe o Zot Registry.
+# Instale em ~/.termux/boot/50-zot (veja termux-boot/README.md).
+
+set -u
+
+HOME_DIR=/data/data/com.termux/files/home
+PREFIX=/data/data/com.termux/files/usr
+DOCKER="$PREFIX/bin/docker"
+SOCK="$PREFIX/var/run/docker.sock"
+
+mkdir -p "$HOME_DIR/zot"
+exec >>"$HOME_DIR/zot/zot.log" 2>&1
+
+echo "=== $(date '+%F %T') 50-zot ==="
+
+for _ in $(seq 1 15); do
+  DOCKER_HOST="unix://$SOCK" "$DOCKER" info >/dev/null 2>&1 && break
+  sleep 2
+done
+
+cd "$HOME_DIR/zot" || exit 1
+
+for _ in $(seq 1 3); do
+  if DOCKER_HOST="unix://$SOCK" "$DOCKER" compose up -d; then
+    exit 0
+  fi
+  sleep 5
+done
+
+echo "ERRO: não foi possível subir o Zot"
+exit 1

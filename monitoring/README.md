@@ -12,27 +12,25 @@ do aplicativo Termux, para que o `overlay2` continue compatível.
 
 ## Preparar os arquivos
 
-No computador, envie a configuração:
+No computador, envie a configuração mantendo o `prometheus.yml` dentro de
+`~/monitoring` no celular:
 
 ```sh
-scp -P 8022 sensor-exporter/monitoring/prometheus.yml \
-  sensor-exporter/monitoring/compose.yaml \
-  USER_SSH@IP_DO_CELULAR:~/
+ssh -p 8022 USER_SSH@IP_DO_CELULAR 'mkdir -p ~/monitoring'
+scp -P 8022 monitoring/prometheus.yml monitoring/compose.yaml \
+  USER_SSH@IP_DO_CELULAR:~/monitoring/
 ```
 
-No Termux, crie os diretórios persistentes e mova somente a configuração do
-Prometheus para eles:
+No Termux, crie os diretórios persistentes (fora do diretório do aplicativo,
+para o `overlay2` continuar compatível) e ajuste os donos:
 
 ```sh
-sudo mkdir -p /data/docker/monitoring/prometheus-data
-sudo mkdir -p /data/docker/monitoring/grafana-data
-sudo mkdir -p /data/docker/monitoring
-sudo cp ~/prometheus.yml /data/docker/monitoring/prometheus.yml
-sudo chown -R 65534:65534 /data/docker/monitoring/prometheus-data
-sudo chown -R 472:472 /data/docker/monitoring/grafana-data
-
-mkdir -p ~/monitoring
-mv ~/compose.yaml ~/monitoring/
+su -c '
+  mkdir -p /data/docker/monitoring/prometheus-data
+  mkdir -p /data/docker/monitoring/grafana-data
+  chown -R 65534:65534 /data/docker/monitoring/prometheus-data
+  chown -R 472:472 /data/docker/monitoring/grafana-data
+'
 ```
 
 Antes de subir, edite `~/monitoring/compose.yaml` e troque
@@ -44,8 +42,8 @@ Com o exporter já rodando em `127.0.0.1:9101` e o `dockerd` em execução:
 
 ```sh
 cd ~/monitoring
-sudo docker compose up -d
-sudo docker compose ps
+docker compose up -d
+docker compose ps
 ```
 
 Em outro computador da rede local, abra:
@@ -76,26 +74,14 @@ android_sensor_collector_up
 
 ## Inicialização no boot
 
-Depois de confirmar que ambos os serviços funcionam, crie um script do
-Termux:Boot. O nome `30-` faz com que ele rode depois de `10-dockerd` e
-`20-sensor-exporter`.
-
-```sh
-cat > ~/.termux/boot/30-monitoring <<'EOF'
-#!/data/data/com.termux/files/usr/bin/sh
-
-sleep 30
-cd /data/data/com.termux/files/home/monitoring || exit 1
-exec sudo /data/data/com.termux/files/usr/bin/docker compose up -d \
-  >> /data/data/com.termux/files/home/monitoring/monitoring.log 2>&1
-EOF
-chmod 700 ~/.termux/boot/30-monitoring
-```
+O script `termux-boot/30-monitoring` sobe este stack depois do `dockerd` e do
+exporter. A instalação dos scripts do Termux:Boot está em
+[`termux-boot/README.md`](../termux-boot/README.md).
 
 Para atualizar as imagens posteriormente:
 
 ```sh
 cd ~/monitoring
-sudo docker compose pull
-sudo docker compose up -d
+docker compose pull
+docker compose up -d
 ```

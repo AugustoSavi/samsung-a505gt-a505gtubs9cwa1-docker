@@ -1,0 +1,25 @@
+#!/data/data/com.termux/files/usr/bin/bash
+# Termux:Boot - inicia o exporter de sensores Android.
+# Instale em ~/.termux/boot/20-sensor-exporter (veja termux-boot/README.md).
+
+set -u
+
+HOME_DIR=/data/data/com.termux/files/home
+PREFIX=/data/data/com.termux/files/usr
+PYTHON="$PREFIX/bin/python"
+EXPORTER="$HOME_DIR/sensor-exporter/sensor-exporter.py"
+LOG="$HOME_DIR/sensor-exporter/exporter.log"
+
+mkdir -p "$HOME_DIR/sensor-exporter"
+exec >>"$LOG" 2>&1
+
+echo "=== $(date '+%F %T') 20-sensor-exporter ==="
+
+# Evita duas instâncias caso o Termux:Boot execute o script novamente.
+"$PREFIX/bin/pkill" -f 'sensor-exporter\.py' 2>/dev/null || true
+
+# Dá tempo para o serviço do Termux:API responder após o boot.
+sleep 5
+
+echo "iniciando $EXPORTER"
+exec "$PYTHON" "$EXPORTER"

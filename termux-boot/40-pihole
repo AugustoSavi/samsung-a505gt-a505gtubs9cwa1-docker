@@ -1,0 +1,38 @@
+#!/data/data/com.termux/files/usr/bin/bash
+# Termux:Boot - sobe o Pi-hole.
+# Instale em ~/.termux/boot/40-pihole (veja termux-boot/README.md).
+
+set -u
+
+HOME_DIR=/data/data/com.termux/files/home
+PREFIX=/data/data/com.termux/files/usr
+DOCKER="$PREFIX/bin/docker"
+SOCK="$PREFIX/var/run/docker.sock"
+
+mkdir -p "$HOME_DIR/pihole"
+exec >>"$HOME_DIR/pihole/pihole.log" 2>&1
+
+echo "=== $(date '+%F %T') 40-pihole ==="
+
+for _ in $(seq 1 15); do
+  DOCKER_HOST="unix://$SOCK" "$DOCKER" info >/dev/null 2>&1 && break
+  sleep 2
+done
+
+# O Pi-hole escuta DNS em wlan0; espera a Wi-Fi receber IPv4 após o boot.
+for _ in $(seq 1 30); do
+  /system/bin/ip -4 addr show wlan0 2>/dev/null | grep -q 'inet ' && break
+  sleep 2
+done
+
+cd "$HOME_DIR/pihole" || exit 1
+
+for _ in $(seq 1 3); do
+  if DOCKER_HOST="unix://$SOCK" "$DOCKER" compose up -d; then
+    exit 0
+  fi
+  sleep 5
+done
+
+echo "ERRO: não foi possível subir o Pi-hole"
+exit 1

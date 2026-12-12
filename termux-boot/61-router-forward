@@ -1,0 +1,51 @@
+#!/data/data/com.termux/files/usr/bin/bash
+# Termux:Boot - sobe o forwarder socat da app spring-router (30081 -> NodePort 30080).
+#
+# Por que o forwarder existe: o netstack do Tailscale no Android (userspace)
+# so entrega conexoes de peers da tailnet para sockets reais escutando no
+# host (o SSH em 8022 funciona por isso). A NodePort do kube-proxy e apenas
+# DNAT via iptables, sem socket, e da timeout a partir da tailnet. O socat
+# abre o socket real em 30081 e encaminha para 127.0.0.1:30080 (NodePort),
+# que responde pelo caminho OUTPUT normal.
+#
+# Instale em ~/.termux/boot/61-router-forward (veja termux-boot/README.md).
+
+set -u
+
+HOME_DIR=/data/data/com.termux/files/home
+PREFIX=/data/data/com.termux/files/usr
+SU="$PREFIX/bin/su"
+LOG="$HOME_DIR/router-forward-boot.log"
+
+exec >>"$LOG" 2>&1
+
+echo "=== $(date '+%F %T') 61-router-forward ==="
+
+# Espera a NodePort do spring-router responder no host (k3s + pods no ar).
+for _ in $(seq 1 60); do
+  if curl -s --max-time 3 http://127.0.0.1:30080/ping >/dev/null 2>&1; then
+    break
+  fi
+  sleep 5
+done
+
+if ! curl -s --max-time 3 http://127.0.0.1:30080/ping >/dev/null 2>&1; then
+  echo "ERRO: NodePort 30080 nao responde; veja o estado do k3s"
+  exit 1
+fi
+
+# Idempotente: nao sobe um segundo socat se o forwarder ja esta no ar.
+if pgrep -f 'socat TCP-LISTEN:30081' >/dev/null 2>&1; then
+  echo "forwarder ja esta no ar"
+  exit 0
+fi
+
+"$SU" -c "setsid nohup /data/k3s/router-forward.sh >/data/k3s/router-forward.log 2>&1 </dev/null &"
+
+sleep 2
+if curl -s --max-time 3 http://127.0.0.1:30081/ping >/dev/null 2>&1; then
+  echo "forwarder 30081 no ar"
+else
+  echo "ERRO: forwarder nao respondeu em 30081; veja /data/k3s/router-forward.log"
+  exit 1
+fi

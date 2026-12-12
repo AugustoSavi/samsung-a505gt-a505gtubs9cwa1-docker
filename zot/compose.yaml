@@ -1,0 +1,16 @@
+name: zot
+
+services:
+  zot:
+    image: ghcr.io/project-zot/zot:latest
+    container_name: zot
+    hostname: zot
+    # Mesmo motivo dos outros serviços no Android: a bridge do Docker não é
+    # roteada pelas regras do Android, então usamos a rede do host.
+    network_mode: host
+    restart: unless-stopped
+    command: ["serve", "/etc/zot/config.json"]
+    volumes:
+      - ./config.json:/etc/zot/config.json:ro
+      # Fora de ~/ para evitar problemas de fscrypt/overlay2 no Android.
+      - /data/docker/zot:/var/lib/zot

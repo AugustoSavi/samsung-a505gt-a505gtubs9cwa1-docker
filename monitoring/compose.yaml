@@ -2,10 +2,7 @@ services:
   prometheus:
     image: prom/prometheus:latest
     container_name: prometheus
-    ports:
-    - "9090:9090"
-    extra_hosts:
-    - "host.docker.internal:host-gateway"
+    network_mode: host
     restart: unless-stopped
     command:
       - --config.file=/etc/prometheus/prometheus.yml
@@ -13,14 +10,13 @@ services:
       - --storage.tsdb.retention.time=15d
       - --web.listen-address=:9090
     volumes:
-      - /data/docker/monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - /data/docker/monitoring/prometheus-data:/prometheus
 
   grafana:
     image: grafana/grafana:latest
     container_name: grafana
-    ports:
-      - "3000:3000"
+    network_mode: host
     restart: unless-stopped
     environment:
       GF_SECURITY_ADMIN_USER: admin
