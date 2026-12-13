@@ -143,3 +143,20 @@ Dashboard pronto para importar no Grafana (Datasources → Import):
 Prometheus: pods Running/prontos, services, CPU/memória do nó, tabela de
 pods com restarts/requests e HPA). Validado em 2026-12-12: 4 targets `up=1`
 (android_sensors, spring-app, kube-state-metrics, node-exporter).
+
+## Dashboard de servicos do celular (Docker + processos + k3s)
+
+`grafana/a50-services-dashboard.json` (uid `galaxy-a50-services`, já
+importado): containers Docker do aparelho (tabela nome/imagem/estado/CPU/
+memória/restarts + séries de CPU/memória, do exporter `android_sensors`
+9101, que já expõe `docker_*`), pods do k3s, processos do host
+(`host_processes`), filesystems e bateria. Consultas validadas via API.
+
+Se o painel "Exporter do celular" mostrar DOWN (e o SSH :8022 também cair),
+os processos do Termux morreram (sshd + sensor-exporter) — Docker e k3s
+seguem de pé. Recuperar abrindo o Termux no aparelho:
+
+```sh
+sshd
+~/.termux/boot/20-sensor-exporter
+```
