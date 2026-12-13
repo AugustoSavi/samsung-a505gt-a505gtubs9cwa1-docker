@@ -18,3 +18,18 @@ scrape_configs:
     scrape_interval: 15s
     static_configs:
       - targets: ["127.0.0.1:30081"]
+
+  - job_name: kube-state-metrics
+    # Cluster object state (pods/services/HPA...) from the k3s addon
+    # (monitoring/k8s/kube-state-metrics.yaml), via its NodePort on the phone.
+    scrape_interval: 15s
+    static_configs:
+      - targets: ["127.0.0.1:30091"]
+
+  - job_name: node-exporter
+    # Galaxy A50 node metrics (CPU/memory/load) from the DaemonSet
+    # (monitoring/k8s/node-exporter.yaml), via its NodePort on the phone.
+    scrape_interval: 15s
+    scrape_timeout: 10s
+    static_configs:
+      - targets: ["127.0.0.1:30092"]

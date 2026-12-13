@@ -105,3 +105,41 @@ cd ~/monitoring
 docker compose pull
 docker compose up -d
 ```
+
+## Metricas do cluster k3s no Grafana
+
+Dos addons em `k8s/` (namespace `kube-system`), o Prometheus do host faz
+scrape via NodePort no localhost do celular (alcançável só no aparelho, como
+o forwarder da app):
+
+| Job                     | Alvo               | Origem                                   |
+| ----------------------- | ------------------ | ---------------------------------------- |
+| `kube-state-metrics`    | `127.0.0.1:30091`  | `k8s/kube-state-metrics.yaml` (estado de pods/services/HPA/PDB) |
+| `node-exporter`         | `127.0.0.1:30092`  | `k8s/node-exporter.yaml` (CPU/memória/load do A50) |
+
+Instalar/atualizar no cluster:
+
+```sh
+cat k8s/kube-state-metrics.yaml k8s/node-exporter.yaml \
+  | ssh -p 8022 u0_a260@galaxy-a50 \
+      "su -c '/data/k3s/bin/k3s kubectl apply -f -'"
+```
+
+Armadilhas do Android, já refletidas nos manifestos:
+
+- **Sem `hostPort`** no node-exporter: o DNAT `multiport` do CNI portmap
+  falha (`Extension multiport revision 0 not supported`) e o pod não sobe.
+- **Coletores mínimos** no node-exporter (`--collector.disable-defaults` +
+  cpu/meminfo/loadavg/time/uname/os): os defaults `filesystem`, `diskstats`
+  e `processes` travam o scrape varrendo mounts/tabela de processos do
+  Android. Consequência: sem `node_filesystem_*` (disco) por enquanto.
+- Uso **por pod** (CPU/memória) não vem do kube-state-metrics — ele expõe
+  estado e requests/limits. Uso real por pod exigiria cAdvisor (não
+  instalado por peso/risco no A50); o uso do nó vem do node-exporter e o da
+  app, do Actuator (`spring-app`).
+
+Dashboard pronto para importar no Grafana (Datasources → Import): 
+`grafana/k3s-galaxy-a50-dashboard.json` (painéis validados via API do
+Prometheus: pods Running/prontos, services, CPU/memória do nó, tabela de
+pods com restarts/requests e HPA). Validado em 2026-12-12: 4 targets `up=1`
+(android_sensors, spring-app, kube-state-metrics, node-exporter).
