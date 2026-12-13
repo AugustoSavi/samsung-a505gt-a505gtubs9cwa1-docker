@@ -1,0 +1,97 @@
+# Prometheus alert rules for the Galaxy A50 homelab.
+# Delivered to Alertmanager (monitoring/alertmanager.yml -> Discord webhook).
+# Runbooks: docs/adr/ and monitoring/README.md in this repo.
+groups:
+  - name: homelab-health
+    rules:
+      - alert: PhoneExporterDown
+        expr: up{job="android_sensors"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Exporter do celular (9101) fora do ar"
+          description: "O sensor-exporter do Termux parou: servicos do celular (bateria/Docker/processos) sem metricas. Abrir o Termux no aparelho e rodar sshd + ~/.termux/boot/20-sensor-exporter (a sessao do exporter fica em foreground, nao interromper)."
+
+      - alert: KubeStateMetricsDown
+        expr: up{job="kube-state-metrics"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "kube-state-metrics fora do ar"
+          description: "Estado do cluster k3s sem coleta (NodePort 30091). Verificar o pod kube-state-metrics no namespace do addon."
+
+      - alert: NodeExporterDown
+        expr: up{job="node-exporter"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "node-exporter do no A50 fora do ar"
+          description: "Metricas de CPU/memoria/load do no sem coleta (NodePort 30092). Verificar o DaemonSet node-exporter em kube-system."
+
+      - alert: SpringAppScrapeDown
+        expr: up{job="spring-app"} == 0
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Ping-lab (spring-app via router 30081) sem scrape"
+          description: "Actuator da app atras do spring-router nao respondeu por 2m. Verificar pods spring-app-blue/green e o forwarder socat 30081."
+
+      - alert: PaymentAppScrapeDown
+        expr: up{job="payment-app"} == 0
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Payment API sem scrape (NodePort 30082)"
+          description: "Actuator da payment-api nao respondeu por 2m. Verificar o pod da payment-api e o MariaDB/Redis do namespace apps."
+
+      - alert: PodNotReady
+        expr: count(kube_pod_status_phase{phase="Running"}) - count(kube_pod_status_ready{condition="true"}) > 0
+        for: 3m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Ha pods Running nao prontos no cluster"
+          description: "Diferenca entre pods Running e prontos > 0 por 3m. Verificar com kubectl get pods (readiness/startup probes podem demorar no cold start do A50)."
+
+      - alert: PodRestartingFrequently
+        expr: increase(kube_pod_container_status_restarts_total[10m]) > 3
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Pod reiniciando com frequencia: {{ $labels.pod }} ({{ $labels.namespace }})"
+          description: "Container {{ $labels.container }} reiniciou >3x em 10m no pod {{ $labels.pod }}. Verificar logs/describe; no A50, UID fora de 65532 derruba o Tomcat com EPERM (AGENTS.md §7.1)."
+
+      - alert: HPAAtMaxReplicas
+        expr: kube_horizontalpodautoscaler_status_current_replicas >= kube_horizontalpodautoscaler_spec_max_replicas
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "HPA no maximo de replicas: {{ $labels.horizontalpodautoscaler }}"
+          description: "Replica atual igual ao maximo ({{ $value }}) por 5m no HPA {{ $labels.horizontalpodautoscaler }}. Se a carga persistir, nao ha folga de escala — teto pratico documentado no AGENTS.md §5."
+
+      - alert: BatteryLow
+        expr: android_battery_percentage < 20
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Bateria do Galaxy A50 abaixo de 20%"
+          description: "Carga atual {{ $value }}%. O aparelho e o servidor: manter carregando ou desligar apps em segundo plano."
+
+      # Minas de dados reais apenas: a raiz/APEX do Android reporta ~97%
+      # por design (particao de sistema) e nao e acionavel aqui.
+      - alert: FilesystemUsageHigh
+        expr: host_filesystem_usage_percent{mountpoint=~"/data.*|/storage.*"} > 90
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Filesystem de dados acima de 90%: {{ $labels.mountpoint }}"
+          description: "Uso em {{ $labels.mountpoint }} (device {{ $labels.device }}) acima de 90% por 5m. Limpar imagens Docker antigas/logs antes de mexer no Zot/PVCs."

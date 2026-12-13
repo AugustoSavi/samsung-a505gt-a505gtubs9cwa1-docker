@@ -2,6 +2,14 @@ global:
   scrape_interval: 5s
   scrape_timeout: 4s
 
+rule_files:
+  - /etc/prometheus/alerts.yml
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["127.0.0.1:9093"]
+
 scrape_configs:
   - job_name: android_sensors
     static_configs:
@@ -18,6 +26,15 @@ scrape_configs:
     scrape_interval: 15s
     static_configs:
       - targets: ["127.0.0.1:30081"]
+
+  - job_name: payment-app
+    # Payment API Actuator via its NodePort on the phone itself
+    # (Prometheus uses host networking, so localhost:30082 works here;
+    # from the tailnet that NodePort does not — see AGENTS.md §7.2).
+    metrics_path: /actuator/prometheus
+    scrape_interval: 15s
+    static_configs:
+      - targets: ["127.0.0.1:30082"]
 
   - job_name: kube-state-metrics
     # Cluster object state (pods/services/HPA...) from the k3s addon

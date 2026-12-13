@@ -1,5 +1,9 @@
 # Recovery Magisk com kernel Docker — Samsung SM-A505GT (CWA1)
 
+> **Visão de portfólio do homelab completo** (k3s, CI/CD, apps, observabilidade):
+> [`PORTFOLIO.md`](PORTFOLIO.md) · decisões e problemas: [`docs/adr/`](docs/adr/)
+> · drill de restore do MariaDB: [`docs/drill-mariadb.md`](docs/drill-mariadb.md)
+
 ```bash
          -o          o-            user@localhost 
           +hydNNNNdyh+             ----------------- 

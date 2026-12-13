@@ -160,3 +160,49 @@ seguem de pé. Recuperar abrindo o Termux no aparelho:
 sshd
 ~/.termux/boot/20-sensor-exporter
 ```
+
+Nota: a segunda sessão fica "travada" — o exporter roda em foreground
+(saída redirecionada para `sensor-exporter/exporter.log`). Não é Ctrl+C
+nela; para usar o terminal, abra uma nova sessão do Termux.
+
+## Alertas: Prometheus → Alertmanager → Discord
+
+10 regras em `alerts.yml` (exporter fora, pods não prontos/reiniciando,
+HPA no teto, bateria <20%, disco >90%, scrapes de spring-app/payment-app)
+são avaliadas pelo Prometheus e entregues ao Alertmanager
+(`alertmanager.yml`, porta 9093), que posta no relay local
+`discord-relay/app.py` (porta **19094** — a 9094 estava ocupada no netns
+do host). O relay traduz o payload genérico do Alertmanager para embeds
+do Discord (sem isso o Discord responde `400 Cannot send an empty
+message`) e usa um User-Agent próprio (o default do `urllib` leva `403`).
+
+O webhook do Discord é segredo: mora só no aparelho em
+`~/monitoring/secrets/discord-webhook-url.txt` (dir `700`, fora do Git —
+`monitoring/.gitignore` cobre `secrets/`). Instalar/rotacionar rodando
+no Termux, sem o valor aparecer em comando versionado:
+
+```sh
+cd ~/monitoring
+./install-discord-secret.sh   # prompt interativo, input oculto
+docker compose up -d discord-relay alertmanager
+```
+
+Subir/atualizar o conjunto (inclui o job `payment-app` no
+`prometheus.yml` e o volume de regras no `compose.yaml`):
+
+```sh
+cd ~/monitoring
+docker compose up -d
+curl -s http://127.0.0.1:9093/-/healthy
+```
+
+Validado em 2026-12-13: 5/5 targets `up`, alerta de teste manual
+entregue ao Discord (relay `POST /notify 200`), e uma alerta real
+(`FilesystemUsageHigh`) chegou a disparar durante a implantação.
+
+## Drill de backup/restore do MariaDB (ledger)
+
+[`mariadb-drill.sh`](mariadb-drill.sh) faz dump do banco `payment`,
+restaura num banco descartável cronometrado e confere as contagens —
+executado com sucesso no cluster (detalhes e RTO em
+[`../docs/drill-mariadb.md`](../docs/drill-mariadb.md)).

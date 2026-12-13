@@ -9,9 +9,39 @@ services:
       - --storage.tsdb.path=/prometheus
       - --storage.tsdb.retention.time=15d
       - --web.listen-address=:9090
+      - --web.enable-lifecycle
     volumes:
       - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./alerts.yml:/etc/prometheus/alerts.yml:ro
       - /data/docker/monitoring/prometheus-data:/prometheus
+
+  alertmanager:
+    image: prom/alertmanager:latest
+    container_name: alertmanager
+    network_mode: host
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/alertmanager/alertmanager.yml
+      - --storage.path=/alertmanager
+      - --web.listen-address=:9093
+    volumes:
+      - ./alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - /data/docker/monitoring/alertmanager-data:/alertmanager
+
+  discord-relay:
+    # Stdlib-only translator: Alertmanager webhook -> Discord embeds.
+    # Holds the secret webhook URL (mounted read-only, never logged).
+    image: python:3-alpine
+    container_name: discord-relay
+    network_mode: host
+    restart: unless-stopped
+    environment:
+      PORT: "19094"
+      WEBHOOK_FILE: /run/secrets/discord-webhook-url
+    command: ["python3", "-u", "/app/app.py"]
+    volumes:
+      - ./discord-relay/app.py:/app/app.py:ro
+      - ./secrets/discord-webhook-url.txt:/run/secrets/discord-webhook-url:ro
 
   grafana:
     image: grafana/grafana:latest

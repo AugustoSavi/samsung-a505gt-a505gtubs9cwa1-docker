@@ -1,0 +1,18 @@
+# Alertmanager config (versioned). Discord rejects Alertmanager's generic
+# webhook payload ("Cannot send an empty message"), so alerts go to the
+# local relay (monitoring/discord-relay/app.py) which builds Discord embeds.
+# The webhook URL itself is a SECRET held only by the relay: file
+# ~/monitoring/secrets/discord-webhook-url.txt on the phone, mounted
+# read-only there — never commit it here.
+route:
+  receiver: discord
+  group_by: ["alertname", "severity"]
+  group_wait: 10s
+  group_interval: 5m
+  repeat_interval: 12h
+
+receivers:
+  - name: discord
+    webhook_configs:
+      - url: http://127.0.0.1:19094/notify
+        send_resolved: true
