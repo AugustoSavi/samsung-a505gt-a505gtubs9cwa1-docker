@@ -40,3 +40,10 @@ Android) e cAdvisor pesado demais para o nó.
   `PhoneExporterDown` documenta a recuperação em 2 comandos.
 - Alertar por disco usa `host_filesystem_usage_percent` do exporter do
   Termux (fs do Android), não do node-exporter (coletor desabilitado).
+
+## Atualização (2026-12-13)
+
+Uma 11ª regra foi adicionada no mesmo dia: `BatteryTemperatureHigh`
+(`android_battery_temperature_celsius > 30`, `for: 2m`), com dashboard
+próprio do aparelho (`galaxy-a50-phone`) mostrando temperatura, carga,
+tensão/corrente e estado da bateria.

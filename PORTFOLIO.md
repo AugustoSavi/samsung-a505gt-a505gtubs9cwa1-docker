@@ -43,7 +43,7 @@ push/PR (GitHub Actions, por repo de app)
 ## Evidências (resultados reais, não roadmap)
 
 - **Carga/HPA**: experimento k6 versionado (`spring-pipeline-lab/examples/scale-report-2026-12-12.md`) — 2.054 requisições, 0 falhas, HPA 1→2 réplicas só na trilha ativa.
-- **Alertas**: 10 regras no Prometheus (`monitoring/alerts.yml`) entregues ao Discord via Alertmanager + relay; validadas com alerta de teste real (ver `monitoring/README.md`).
+- **Alertas**: 11 regras no Prometheus (`monitoring/alerts.yml`) entregues ao Discord via Alertmanager + relay; validadas com alerta de teste real (ver `monitoring/README.md`). Inclui `BatteryTemperatureHigh` (>30,0 °C) e dashboard dedicado do celular (`/d/galaxy-a50-phone`: temperatura/carga/tensão/corrente/estado).
 - **Drill de restore**: backup/​restore do MariaDB do ledger executado no cluster — contagens conferem, restore em 4 s (volume de teste pequeno; ver [`docs/drill-mariadb.md`](docs/drill-mariadb.md)).
 - **Segurança**: gate Trivy bloqueante, SBOM CycloneDX, cosign keyless, NetworkPolicy/PDB nos charts, segredos fora do Git (inclusive o webhook do Discord, só no aparelho).
 - **Testes**: suítes JUnit/Testcontainers + contrato OpenAPI anti-drift nas apps; Karate e k6 em repos de QA separados, rodando contra o pod vivo.

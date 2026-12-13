@@ -85,6 +85,15 @@ groups:
           summary: "Bateria do Galaxy A50 abaixo de 20%"
           description: "Carga atual {{ $value }}%. O aparelho e o servidor: manter carregando ou desligar apps em segundo plano."
 
+      - alert: BatteryTemperatureHigh
+        expr: android_battery_temperature_celsius > 30
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Temperatura da bateria acima de 30,0C no Galaxy A50"
+          description: "Temperatura atual {{ $value }}C (limite 30,0C) por 2m. Verificar carregador, ventilacao e carga (HPA/k6) dissipando calor; o painel 'Celular A50 — bateria e estado' no Grafana mostra tensao/corrente/estado."
+
       # Minas de dados reais apenas: a raiz/APEX do Android reporta ~97%
       # por design (particao de sistema) e nao e acionavel aqui.
       - alert: FilesystemUsageHigh

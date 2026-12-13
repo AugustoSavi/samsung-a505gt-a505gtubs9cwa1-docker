@@ -165,10 +165,21 @@ Nota: a segunda sessão fica "travada" — o exporter roda em foreground
 (saída redirecionada para `sensor-exporter/exporter.log`). Não é Ctrl+C
 nela; para usar o terminal, abra uma nova sessão do Termux.
 
+## Dashboard do celular: bateria e estado
+
+`grafana/phone-battery-dashboard.json` (uid `galaxy-a50-phone`, já
+importado em `/d/galaxy-a50-phone`): temperatura da bateria (°C, com
+thresholds visual em 30/35 °C), carga (%), tensão, corrente (atual e
+média), contador de carga (Ah), estado de saúde/status (`android_battery_state`),
+`host_info`, exporter 9101 e sensores reportando — tudo do exporter
+`android_sensors`.
+
 ## Alertas: Prometheus → Alertmanager → Discord
 
-10 regras em `alerts.yml` (exporter fora, pods não prontos/reiniciando,
-HPA no teto, bateria <20%, disco >90%, scrapes de spring-app/payment-app)
+11 regras em `alerts.yml` (exporter fora, pods não prontos/reiniciando,
+HPA no teto, bateria <20% ou **temperatura >30,0 °C**
+(`BatteryTemperatureHigh`, `for: 2m`), disco >90%, scrapes de
+spring-app/payment-app)
 são avaliadas pelo Prometheus e entregues ao Alertmanager
 (`alertmanager.yml`, porta 9093), que posta no relay local
 `discord-relay/app.py` (porta **19094** — a 9094 estava ocupada no netns
