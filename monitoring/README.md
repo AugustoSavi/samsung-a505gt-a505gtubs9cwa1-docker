@@ -72,6 +72,26 @@ Para confirmar se a coleta está saudável:
 android_sensor_collector_up
 ```
 
+## App Spring do homelab (job `spring-app`)
+
+O `prometheus.yml` também raspa a aplicação Spring implantada no k3s
+(job `spring-app`), via forwarder socat da tailnet em
+`127.0.0.1:30081/actuator/prometheus` (o container usa rede host no
+celular, então o localhost alcança o forwarder). Queries úteis:
+
+```promql
+up{job="spring-app"}
+sum(rate(http_server_requests_seconds_count{application="spring-ping-lab"}[2m]))
+histogram_quantile(0.95, sum by (le, uri) (rate(http_server_requests_seconds_bucket{application="spring-ping-lab"}[2m])))
+```
+
+Dashboard Grafana pronto para importar (JSON versionado no repo da app):
+`spring-app-ping-lab/dashboard/spring-ping-lab-dashboard.json`
+(Grafana → Dashboards → New → Import → selecionar a datasource
+Prometheus). Depois de mexer no `prometheus.yml`, recopie o arquivo para
+`~/monitoring/` no celular e reinicie o container:
+`docker restart prometheus`.
+
 ## Inicialização no boot
 
 O script `termux-boot/30-monitoring` sobe este stack depois do `dockerd` e do

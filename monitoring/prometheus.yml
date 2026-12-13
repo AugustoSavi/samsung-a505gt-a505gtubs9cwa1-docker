@@ -8,3 +8,13 @@ scrape_configs:
       # Prometheus shares the Android network namespace through network_mode:
       # host, so this talks directly to the exporter in Termux.
       - targets: ["127.0.0.1:9101"]
+
+  - job_name: spring-app
+    # Metrics of the homelab Spring app (Actuator/Micrometer), scraped
+    # through the same socat forwarder of the tailnet (30081 -> NodePort
+    # 30080 -> spring-router). The Prometheus container uses host
+    # networking on the phone, so localhost:30081 reaches the forwarder.
+    metrics_path: /actuator/prometheus
+    scrape_interval: 15s
+    static_configs:
+      - targets: ["127.0.0.1:30081"]
