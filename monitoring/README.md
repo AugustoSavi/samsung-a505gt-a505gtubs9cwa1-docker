@@ -176,10 +176,11 @@ média), contador de carga (Ah), estado de saúde/status (`android_battery_state
 
 ## Alertas: Prometheus → Alertmanager → Discord
 
-11 regras em `alerts.yml` (exporter fora, pods não prontos/reiniciando,
+12 regras em `alerts.yml` (exporter fora, pods não prontos/reiniciando,
 HPA no teto, bateria <20% ou **temperatura >30,0 °C**
 (`BatteryTemperatureHigh`, `for: 2m`), disco >90%, scrapes de
-spring-app/payment-app)
+spring-app/payment-app, **error budget do SLO acabando**
+(`SLOErrorBudgetLow`, <25% por 1h))
 são avaliadas pelo Prometheus e entregues ao Alertmanager
 (`alertmanager.yml`, porta 9093), que posta no relay local
 `discord-relay/app.py` (porta **19094** — a 9094 estava ocupada no netns
@@ -210,6 +211,34 @@ curl -s http://127.0.0.1:9093/-/healthy
 Validado em 2026-12-13: 5/5 targets `up`, alerta de teste manual
 entregue ao Discord (relay `POST /notify 200`), e uma alerta real
 (`FilesystemUsageHigh`) chegou a disparar durante a implantação.
+
+## SLO e error budget (blackbox)
+
+O `blackbox-exporter` (`blackbox.yml`, porta 9115) sonda `GET /ping` da
+ping-lab (via socat 30081) e da payment-api (NodePort local) a cada 15 s
+exigindo HTTP 200 + corpo `pong` — disponibilidade do usuário, não do
+Actuator. As recording rules em `recording-rules.yml` calculam
+disponibilidade em janelas de 5m/1h/6h/24h/7d/30d e o **error budget**
+para o alvo de **99,5% em 30 dias** (restante %, consumido % e minutos de
+downtime; no bootstrap, "30d" cobre o período já coletado). Dashboard:
+`/d/galaxy-a50-slo` (`grafana/slo-dashboard.json`, já importado).
+
+## Backup diário do MariaDB (com aviso em caso de erro)
+
+[`mariadb-backup-daemon.sh`](mariadb-backup-daemon.sh) (usuário Termux,
+hook `~/.termux/boot/70-mariadb-backup`) dorme até as **03:00** e roda
+[`mariadb-backup.sh`](mariadb-backup.sh) como root via `su`: dump do banco
+`payment` → `~/backups/mariadb/payment-<ts>.sql.gz` (fora do Git) com
+`gzip -t` + sha256, retenção de 7 dias. **Qualquer falha** (dump, gzip,
+contagem, su) posta um alerta `MariaDBBackupFailed` no relay local do
+Discord — sucesso fica só no log (`~/monitoring/mariadb-backup.log`).
+
+```sh
+# manual, quando quiser:
+~/monitoring/mariadb-backup-daemon.sh --now
+# testar o aviso no Discord sem nenhuma falha:
+su -c 'bash ~/monitoring/mariadb-backup.sh --test-notify'
+```
 
 ## Drill de backup/restore do MariaDB (ledger)
 

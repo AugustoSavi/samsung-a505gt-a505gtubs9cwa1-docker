@@ -1,0 +1,35 @@
+# Recording rules de SLO / error budget (janelas de disponibilidade).
+#
+# Fonte: probe_success do blackbox_exporter (jobs blackbox-ping e
+# blackbox-payment, scrape 15s). SLO alvo: 99,5% em 30 dias por servico
+# (= 216 min de downtime tolerado em 30d). As janelas sao calculadas sobre
+# as amostras existentes — no bootstrap, "30d" cobre o periodo coletado.
+groups:
+  - name: slo
+    interval: 1m
+    rules:
+      - record: slo:probe_success:avg_5m
+        expr: avg_over_time(probe_success{job=~"blackbox-.*"}[5m])
+      - record: slo:probe_success:avg_1h
+        expr: avg_over_time(probe_success{job=~"blackbox-.*"}[1h])
+      - record: slo:probe_success:avg_6h
+        expr: avg_over_time(probe_success{job=~"blackbox-.*"}[6h])
+      - record: slo:probe_success:avg_24h
+        expr: avg_over_time(probe_success{job=~"blackbox-.*"}[24h])
+      - record: slo:probe_success:avg_7d
+        expr: avg_over_time(probe_success{job=~"blackbox-.*"}[7d])
+      - record: slo:probe_success:avg_30d
+        expr: avg_over_time(probe_success{job=~"blackbox-.*"}[30d])
+
+      # Error budget restante (%) para o alvo de 99,5%:
+      # 100% = nunca falhou na janela; 0% = estourou o orcamento inteiro.
+      - record: slo:error_budget_remaining_percent:30d
+        expr: ((slo:probe_success:avg_30d - 0.995) / 0.005) * 100
+
+      # Orcamento consumido (%) — 100% = limite de erros atingido.
+      - record: slo:error_budget_consumed_percent:30d
+        expr: ((1 - slo:probe_success:avg_30d) / 0.005) * 100
+
+      # Minutos de downtime acumulados na janela de 30d (43200 min).
+      - record: slo:downtime_minutes:30d
+        expr: (1 - slo:probe_success:avg_30d) * 43200

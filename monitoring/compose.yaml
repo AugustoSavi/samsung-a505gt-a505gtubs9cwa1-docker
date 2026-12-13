@@ -13,7 +13,21 @@ services:
     volumes:
       - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - ./alerts.yml:/etc/prometheus/alerts.yml:ro
+      - ./recording-rules.yml:/etc/prometheus/recording-rules.yml:ro
       - /data/docker/monitoring/prometheus-data:/prometheus
+
+  blackbox-exporter:
+    # Sondas HTTP externas p/ SLO (ping via socat 30081, payment NodePort
+    # 30082 local). Host network como o resto do monitoring no aparelho.
+    image: prom/blackbox-exporter:latest
+    container_name: blackbox-exporter
+    network_mode: host
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/blackbox_exporter/config.yml
+      - --web.listen-address=:9115
+    volumes:
+      - ./blackbox.yml:/etc/blackbox_exporter/config.yml:ro
 
   alertmanager:
     image: prom/alertmanager:latest

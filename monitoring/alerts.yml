@@ -96,6 +96,15 @@ groups:
 
       # Minas de dados reais apenas: a raiz/APEX do Android reporta ~97%
       # por design (particao de sistema) e nao e acionavel aqui.
+      - alert: SLOErrorBudgetLow
+        expr: slo:error_budget_remaining_percent:30d < 25
+        for: 1h
+        labels:
+          severity: warning
+        annotations:
+          summary: "Error budget do SLO acabando: {{ $labels.job }}"
+          description: "{{ $labels.job }} tem so {{ $value }}% do error budget de 30d (alvo 99,5%, recording rules em monitoring/recording-rules.yml). Painel 'Celular A50 — SLO e error budget' no Grafana."
+
       - alert: FilesystemUsageHigh
         expr: host_filesystem_usage_percent{mountpoint=~"/data.*|/storage.*"} > 90
         for: 5m

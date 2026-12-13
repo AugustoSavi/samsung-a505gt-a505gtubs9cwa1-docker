@@ -1,0 +1,15 @@
+#!/data/data/com.termux/files/usr/bin/bash
+# Termux:Boot - sobe o daemon do backup diario do MariaDB (03:00).
+# O daemon (monitoring/mariadb-backup-daemon.sh) tem pidfile proprio e o
+# backup em si roda como root via su; falha avisa no Discord via relay.
+# Instale em ~/.termux/boot/70-mariadb-backup (veja termux-boot/README.md).
+
+set -u
+
+HOME_DIR=/data/data/com.termux/files/home
+LOG="$HOME_DIR/monitoring/mariadb-backup.log"
+
+mkdir -p "$HOME_DIR/monitoring"
+echo "=== $(date '+%F %T') 70-mariadb-backup ===" >>"$LOG"
+nohup "$HOME_DIR/monitoring/mariadb-backup-daemon.sh" >>"$LOG" 2>&1 </dev/null &
+echo "daemon lancado (pid $!)"

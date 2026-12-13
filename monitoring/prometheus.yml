@@ -4,6 +4,7 @@ global:
 
 rule_files:
   - /etc/prometheus/alerts.yml
+  - /etc/prometheus/recording-rules.yml
 
 alerting:
   alertmanagers:
@@ -35,6 +36,41 @@ scrape_configs:
     scrape_interval: 15s
     static_configs:
       - targets: ["127.0.0.1:30082"]
+
+  - job_name: blackbox-ping
+    # Sonda externa ao /ping atras do spring-router (socat 30081).
+    # Disponibilidade de usuario p/ o SLO — nao depende do Actuator.
+    metrics_path: /probe
+    params:
+      module: [http_2xx]
+    scrape_interval: 15s
+    scrape_timeout: 10s
+    static_configs:
+      - targets: ["http://127.0.0.1:30081/ping"]
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: 127.0.0.1:9115
+
+  - job_name: blackbox-payment
+    # Sonda externa ao /ping da payment API (NodePort local no aparelho).
+    metrics_path: /probe
+    params:
+      module: [http_2xx]
+    scrape_interval: 15s
+    scrape_timeout: 10s
+    static_configs:
+      - targets: ["http://127.0.0.1:30082/ping"]
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: 127.0.0.1:9115
 
   - job_name: kube-state-metrics
     # Cluster object state (pods/services/HPA...) from the k3s addon

@@ -15,37 +15,91 @@ Actions, deploy blue/green com HPA, observabilidade (Prometheus/Grafana/
 Alertmanager→Discord) e duas aplicações Spring Boot de demonstração —
 tudo atrás de Tailscale, sem expor nada à internet.
 
-```text
-push/PR (GitHub Actions, por repo de app)
-  → checkout app + pipeline + charts (+ repo de cenários k6, no load-test)
-  → Tailscale (tag:ci) + SSH dedicado → Galaxy A50
-  → túnel SSH p/ Zot (localhost:5000) e p/ API do k3s
-  → pipeline: test (Maven/JDK21 em container) → build ARM64 (buildx/QEMU)
-              → scan Trivy+SBOM (gate HIGH/CRITICAL bloqueante)
-              → publish Zot (+ cosign keyless) → Helm (chart local ou OCI)
-  → app exposta via spring-router (NodePort 30080) + socat 30081 na tailnet
-  → Prometheus/Grafana/Alertmanager observam tudo; alertas vão p/ Discord
+## Arquitetura
+
+```mermaid
+flowchart TB
+    subgraph GH["GitHub — 9 repositórios independentes"]
+        APPS["Apps Spring<br/>ping-lab · payment-api"]
+        CHARTS["charts<br/>spring-app · spring-router (OCI)"]
+        PIPE["pipeline-lab<br/>scripts 00–08 + workflows reutilizáveis"]
+        QA["QA externo<br/>karate · k6-ping · k6-payment"]
+        DDL["ddl-dml<br/>DDL/DML + MariaDB/Redis"]
+    end
+
+    subgraph CI["GitHub Actions (por repo de app)"]
+        SEC["gitleaks<br/>gate de segredos"]
+        TEST["test<br/>Maven/JDK 21 em container"]
+        BUILD["build ARM64<br/>buildx/QEMU"]
+        SCAN["scan<br/>Trivy + SBOM (gate HIGH/CRITICAL)"]
+        PUB["publish + cosign<br/>Zot localhost:5000"]
+        DEP["deploy/promote<br/>Helm via túnel SSH"]
+        SEC --> TEST --> BUILD --> SCAN --> PUB --> DEP
+    end
+
+    subgraph PHONE["Galaxy A50 — nó único (k3s + Docker host)"]
+        ZOT["Zot registry<br/>imagens + charts OCI"]
+        K3S["k3s · namespace apps<br/>blue/green + HPA 1→2"]
+        ROUTER["spring-router<br/>NodePort 30080"]
+        SOCAT["socat 30081<br/>socket real p/ tailnet"]
+        PAY["payment-api<br/>NodePort 30082"]
+        MDB[("MariaDB 11<br/>ledger")]
+        REDIS[("Redis")]
+        BKP["backup diário 03:00<br/>retenção 7d + sha256"]
+        K3S --> ROUTER --> SOCAT
+        K3S --> PAY --> MDB
+        PAY --> REDIS
+        MDB -. dump .-> BKP
+    end
+
+    subgraph OBS["Observabilidade no aparelho"]
+        PROM["Prometheus<br/>scrapes + blackbox probes"]
+        GRAF["Grafana<br/>serviços · bateria · SLO"]
+        REC["Recording rules<br/>SLO 99,5% / error budget 30d"]
+        AM["Alertmanager"]
+        RELAY["relay Discord :19094<br/>webhook só no aparelho"]
+        DISC["Discord<br/>alertas + falhas de backup"]
+        PROM --> REC --> GRAF
+        PROM --> AM --> RELAY --> DISC
+        BKP -. erro .-> RELAY
+    end
+
+    APPS --> CI
+    CHARTS --> CI
+    PIPE --> CI
+    QA -->|load-test / E2E| CI
+    DDL -. schema aplicado antes .-> PHONE
+    CI -->|Tailscale tag:ci + SSH + túneis| PHONE
+    PUB --> ZOT
+    PHONE -->|"curl galaxy-a50:30081/ping"| USER["Dispositivos da tailnet / LAN"]
+    K3S --> PROM
+    PAY --> PROM
+    PROM -->|"sondas /ping"| SOCAT
+    PROM -->|"sondas /ping"| PAY
 ```
 
 ## Mapa dos repositórios
 
-| Repo | Conteúdo |
-| --- | --- |
-| `home-server` (este) | Kernel/recovery, k3s, Zot, Termux:Boot, Pi-hole, monitoramento (Prometheus/Grafana/Alertmanager), forwarder socat, ADRs e drills |
-| `spring-app-ping-lab` | App Spring de referência (`/ping`, `/whoami`, Actuator/Micrometer, OpenAPI versionado) |
-| `spring-payment-api-lab` | Payment API + ledger append-only (MariaDB, Redis, saldo com idempotência) |
-| `spring-charts-lab` | Charts Helm genéricos `spring-app`/`spring-router`, publicados como **OCI** no Zot |
-| `spring-pipeline-lab` | Scripts `00`–`08`, workflows reutilizáveis (build/deploy/promote/hpa/load genérico), relatório de escala |
-| `karate-payment-api-lab` | Testes Karate E2E contra o pod em execução (QA) |
-| `ddl-dml-payment-api-lab` | DDL/DML do ledger + manifestos MariaDB/Redis |
-| `k6-app-ping-lab` / `k6-payment-api-lab` | Cenários k6 por app (o workflow de carga do pipeline é cenário-agnóstico) |
+| # | Repo | Conteúdo |
+| --- | --- | --- |
+| 1 | `home-server` (este) | Kernel/recovery, k3s, Zot, Termux:Boot, Pi-hole, monitoramento (Prometheus/Grafana/Alertmanager/blackbox), forwarder socat, ADRs e drills |
+| 2 | `spring-app-ping-lab` | App Spring de referência (`/ping`, `/whoami`, Actuator/Micrometer, OpenAPI versionado) |
+| 3 | `spring-payment-api-lab` | Payment API + ledger append-only (MariaDB, Redis, saldo com idempotência) |
+| 4 | `spring-charts-lab` | Charts Helm genéricos `spring-app`/`spring-router`, publicados como **OCI** no Zot |
+| 5 | `spring-pipeline-lab` | Scripts `00`–`08`, workflows reutilizáveis (build/deploy/promote/hpa/load genérico), relatório de escala |
+| 6 | `karate-payment-api-lab` | Testes Karate E2E contra o pod em execução (QA) |
+| 7 | `ddl-dml-payment-api-lab` | DDL/DML do ledger + manifestos MariaDB/Redis |
+| 8 | `k6-app-ping-lab` | Cenários k6 da ping-lab (o workflow de carga do pipeline é cenário-agnóstico) |
+| 9 | `k6-payment-api-lab` | Cenários k6 da payment-api (jornada in/out/saldo + smoke) |
 
 ## Evidências (resultados reais, não roadmap)
 
 - **Carga/HPA**: experimento k6 versionado (`spring-pipeline-lab/examples/scale-report-2026-12-12.md`) — 2.054 requisições, 0 falhas, HPA 1→2 réplicas só na trilha ativa.
-- **Alertas**: 11 regras no Prometheus (`monitoring/alerts.yml`) entregues ao Discord via Alertmanager + relay; validadas com alerta de teste real (ver `monitoring/README.md`). Inclui `BatteryTemperatureHigh` (>30,0 °C) e dashboard dedicado do celular (`/d/galaxy-a50-phone`: temperatura/carga/tensão/corrente/estado).
+- **Alertas**: 12 regras no Prometheus (`monitoring/alerts.yml`) entregues ao Discord via Alertmanager + relay; validadas com alerta de teste real (ver `monitoring/README.md`). Inclui `BatteryTemperatureHigh` (>30,0 °C) e dashboard dedicado do celular (`/d/galaxy-a50-phone`: temperatura/carga/tensão/corrente/estado).
+- **SLO/error budget**: blackbox sondando `/ping` das duas apps (200 + corpo `pong`) a cada 15 s; recording rules em `monitoring/recording-rules.yml` (alvo 99,5%/30d, budget restante/consumido, downtime) e dashboard `/d/galaxy-a50-slo`; `SLOErrorBudgetLow` alerta abaixo de 25% de budget.
+- **Backup diário**: daemon no aparelho roda dump do MariaDB às 03:00 (retenção 7 dias, `gzip -t` + sha256) e avisa no Discord em qualquer falha (`monitoring/mariadb-backup*.sh`); dump manual continua coberto pelo drill abaixo.
 - **Drill de restore**: backup/​restore do MariaDB do ledger executado no cluster — contagens conferem, restore em 4 s (volume de teste pequeno; ver [`docs/drill-mariadb.md`](docs/drill-mariadb.md)).
-- **Segurança**: gate Trivy bloqueante, SBOM CycloneDX, cosign keyless, NetworkPolicy/PDB nos charts, segredos fora do Git (inclusive o webhook do Discord, só no aparelho).
+- **Segurança**: gitleaks bloqueante nos 9 repos + no job inicial do pipeline, Dependabot semanal (Maven/Docker/Actions), gate Trivy, SBOM CycloneDX, cosign keyless, NetworkPolicy/PDB nos charts, segredos fora do Git (inclusive o webhook do Discord, só no aparelho).
 - **Testes**: suítes JUnit/Testcontainers + contrato OpenAPI anti-drift nas apps; Karate e k6 em repos de QA separados, rodando contra o pod vivo.
 
 ## Problemas reais enfrentados (e onde estão explicados)
@@ -59,5 +113,9 @@ com contexto → decisão → consequências: [`docs/adr/`](docs/adr/).
 
 É um homelab de um nó só, com ~850 MB de RAM livre em operação: nada de
 cAdvisor, Loki/Tempo pesados ou múltiplas réplicas fora da trilha ativa.
-As escolhas registram esses trade-offs explicitamente — são parte do
+As escolhas registram esses trade-offs explícitamente — são parte do
 aprendizado, não vergonha.
+
+Próxima fronteira desenhada (ainda não implementada): rate limit por IP +
+global e proteção anti-DDoS em camadas — desenho, plano de validação e
+ordem de implementação em [`docs/rate-limit-e-ddos.md`](docs/rate-limit-e-ddos.md).
