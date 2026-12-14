@@ -247,7 +247,7 @@ restaura num banco descartável cronometrado e confere as contagens —
 executado com sucesso no cluster (detalhes e RTO em
 [`../docs/drill-mariadb.md`](../docs/drill-mariadb.md)).
 
-## Logs JSON + tracing (item 4) — opt-in, ainda não ativado no aparelho
+## Logs JSON + tracing (item 4) — Loki ativo no aparelho; Tempo opt-in
 
 O `spring-payment-api-lab` emite logs JSON (MDC com `correlationId` e,
 com o agent ligado, `trace_id`) e pode exportar traces via OTel
@@ -264,13 +264,27 @@ docker compose --profile logs up -d loki        # :3100
   `grafana/tempo:2.6.1` fixado porque ≥2.8 mudou o schema) e
   [`loki.yaml`](loki.yaml) (single-binary, retenção 7 d). Dados em
   `/data/docker/monitoring/{tempo,loki}-data`.
-- O Grafana monta `./grafana/provisioning` (datasources `Tempo`/`Loki`
-  declarativos, nomes novos — não colidem com o Prometheus via API).
-  Vale no próximo `up` do grafana.
+- O Grafana monta os arquivos de provisioning **um a um**
+  (`grafana/provisioning/datasources/{loki,tempo}.yml`, UIDs `loki`/`tempo`;
+  nomes novos — não colidem com o Prometheus via API). Mount de diretório
+  a partir do home do Termux falha com ENOKEY („Required key not
+  available") ao ler o conteúdo dentro do container — mounts de arquivo
+  único (como `prometheus.yml`) funcionam.
+- O Loki roda com `user: 65532` (o UID default `10001` da imagem não abre
+  socket neste kernel Android — §7.1 do `AGENTS.md`; idem para o Tempo).
 - O shipping dos logs dos pods usa o DaemonSet
-  [`k8s/fluent-bit.yaml`](k8s/fluent-bit.yaml) → **ainda não aplicado**:
-  exige validar o caminho real dos logs CRI neste k3s/Android e o
-  endpoint do Loki acessível dos pods (ver aviso no manifesto).
+  [`k8s/fluent-bit.yaml`](k8s/fluent-bit.yaml) → **aplicado e validado no
+  aparelho em 2026-12-14**: `hostNetwork` (Loki :3100 e API :6443 em
+  `127.0.0.1`), tail CRI em `/var/log/containers/*.log` (parser grava no
+  campo `log` para o filtro kubernetes mesclar o JSON da app), filtro
+  kubernetes via API local com RBAC mínimo. POST com
+  `X-Correlation-Id: corr-dash-43` apareceu no Loki com `level` e
+  `correlationId` mesclados no topo da linha.
+- Dashboard de logs [`grafana/dashboards/payment-api-logs.json`](grafana/dashboards/payment-api-logs.json)
+  (uid `payment-api-logs`, `/d/payment-api-logs/spring-payment-api-e28094-logs`,
+  **já importado**): volume, linhas por nível, WARN/ERROR, logs filtráveis
+  por `level`/`corrId` (variáveis) e lançamentos do ledger; `correlationId`
+  clicável (derived field) e `trace_id` com link ao Tempo.
 - Na app (`spring-payment-api-lab`), o tracing é desligado por padrão
   (`OTEL_ENABLED=false` nos values); ativar exige também elevar o
   limite de memória pelo overhead do agent.

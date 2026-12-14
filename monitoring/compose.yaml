@@ -71,7 +71,12 @@ services:
       # Declarative datasources (Tempo/Loki, item 4). Mounted read-only;
       # Grafana reads them at startup. Names do not collide with the
       # API-managed Prometheus datasource created earlier.
-      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      # Per-file mounts (not the directory): a directory bind from the
+      # Termux home returns ENOKEY ("Required key not available") when
+      # read inside this container on Android — observed 2026-12-14.
+      # Single-file mounts (like prometheus.yml above) work fine.
+      - ./grafana/provisioning/datasources/loki.yml:/etc/grafana/provisioning/datasources/loki.yml:ro
+      - ./grafana/provisioning/datasources/tempo.yml:/etc/grafana/provisioning/datasources/tempo.yml:ro
 
   tempo:
     # Item 4 (opt-in, profile "tracing"): OTel trace backend. NOT part

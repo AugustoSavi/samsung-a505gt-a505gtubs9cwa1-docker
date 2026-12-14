@@ -12,9 +12,9 @@
 #     fields (correlationId, trace_id, ...) into each Loki line.
 #
 # Apply (from the workstation, after the Loki profile is up):
-#   scp -P 8022 monitoring/k8s/fluent-bit.yaml u0_a260@galaxy-a50:/tmp/
+#   scp -P 8022 monitoring/k8s/fluent-bit.yaml u0_a260@galaxy-a50:~/fluent-bit.yaml
 #   ssh -p 8022 u0_a260@galaxy-a50 \
-#     "su -c 'KUBECONFIG=/data/k3s/kubeconfig.yaml /data/k3s/bin/k3s kubectl apply -f /tmp/fluent-bit.yaml'"
+#     "su -c 'KUBECONFIG=/data/k3s/kubeconfig.yaml /data/k3s/bin/k3s kubectl apply -f /data/data/com.termux/files/home/fluent-bit.yaml'"
 apiVersion: v1
 kind: Namespace
 metadata:
@@ -71,7 +71,6 @@ data:
         DB               /var/log/flb_kube.db
         Refresh_Interval 5
         Parser           cri
-        Docker_Mode_Off
 
     [FILTER]
         Name                kubernetes
@@ -89,15 +88,15 @@ data:
         Match           *
         Host            127.0.0.1
         Port            3100
-        Labels          job=pod-logs
-        Auto_Tag_Options On
-        Line_Format     json
+        Labels               job=pod-logs
+        Auto_Kubernetes_Labels On
+        Line_Format          json
 
   parsers.conf: |
     [PARSER]
         Name   cri
         Format regex
-        Regex  ^(?<time>[^ ]+) (?<stream>stdout|stderr) (?<logtag>[^ ]*) (?<message>.*)$
+        Regex  ^(?<time>[^ ]+) (?<stream>stdout|stderr) (?<logtag>[^ ]*) (?<log>.*)$
 ---
 apiVersion: apps/v1
 kind: DaemonSet
