@@ -1,24 +1,52 @@
 # Fluent Bit DaemonSet: ships k3s pod stdout (JSON logs, item 4) to Loki.
 #
-# ⚠️ NOT YET APPLIED ON THE PHONE — validate before applying:
-#   1. The kubelet/containerd log path on this Android k3s install. This
-#      manifest mounts the standard /var/log/pods; on the A50 the k3s
-#      data dir is /data/k3s, so the real CRI log dir may differ
-#      (check with `ls <k3s-data-dir>` / `kubectl describe pod` first).
-#   2. The Loki endpoint reachable from pods: Loki runs in Docker with
-#      host networking on the phone (:3100) — from a pod that means the
-#      node's LAN IP. Replace LOKI_HOST below with the phone's LAN IP
-#      (or a ClusterIP Service in front of it, preferred long-term).
-#   3. RAM: one fluent-bit per node is cheap (~30-50MB), but confirm with
-#      `free -m` before enabling alongside HPA replicas on the A50.
+# Phone-specific wiring (validated 2026-12-14):
+#   - hostNetwork: true — the pod shares the phone netns, so the Loki
+#     container (also host-networked, docker compose profile "logs")
+#     is reached at 127.0.0.1:3100 and the k3s API at 127.0.0.1:6443
+#     (no service-DNS assumptions on the Android rootfs).
+#   - CRI logs live at the standard /var/log/containers/*.log and
+#     /var/log/pods/... on this k3s install (checked on the device).
+#   - The kubernetes filter enriches records with pod/namespace/app
+#     labels (ClusterRole below) and Merge_Log folds the app's JSON
+#     fields (correlationId, trace_id, ...) into each Loki line.
 #
-# Apply (after the checks above):
-#   kubectl apply -f monitoring/k8s/fluent-bit.yaml -n monitoring
-# (kube-system is avoided on purpose: keep the addons in their own ns.)
+# Apply (from the workstation, after the Loki profile is up):
+#   scp -P 8022 monitoring/k8s/fluent-bit.yaml u0_a260@galaxy-a50:/tmp/
+#   ssh -p 8022 u0_a260@galaxy-a50 \
+#     "su -c 'KUBECONFIG=/data/k3s/kubeconfig.yaml /data/k3s/bin/k3s kubectl apply -f /tmp/fluent-bit.yaml'"
 apiVersion: v1
 kind: Namespace
 metadata:
   name: monitoring
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: fluent-bit
+  namespace: monitoring
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: fluent-bit-read
+rules:
+  - apiGroups: [""]
+    resources: ["pods", "namespaces"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: fluent-bit-read
+subjects:
+  - kind: ServiceAccount
+    name: fluent-bit
+    namespace: monitoring
+roleRef:
+  kind: ClusterRole
+  name: fluent-bit-read
+  apiGroup: rbac.authorization.k8s.io
 ---
 apiVersion: v1
 kind: ConfigMap
@@ -31,24 +59,37 @@ data:
         Flush        1
         Log_Level    info
         Parsers_File parsers.conf
+        HTTP_Server  On
+        HTTP_Listen  127.0.0.1
+        HTTP_Port    2020
 
     [INPUT]
-        Name            tail
-        Path            /var/log/pods/*/*/*.log
-        Tag             kube.*
-        Skip_Long_Lines On
-        DB              /var/log/flb_kube.db
-        Mem_Buf_Limit   10MB
-        Parser          cri
+        Name             tail
+        Path             /var/log/containers/*.log
+        Tag              kube.*
+        Skip_Long_Lines  On
+        DB               /var/log/flb_kube.db
+        Refresh_Interval 5
+        Parser           cri
         Docker_Mode_Off
+
+    [FILTER]
+        Name                kubernetes
+        Match               kube.*
+        Kube_URL            https://127.0.0.1:6443
+        Merge_Log           On
+        Keep_Log            Off
+        K8s-Logging.Parser  On
+        K8s-Logging.Exclude On
+        Labels              On
+        TLS.Verify          Off
 
     [OUTPUT]
         Name            loki
         Match           *
-        Host            LOKI_HOST_PLACEHOLDER
+        Host            127.0.0.1
         Port            3100
         Labels          job=pod-logs
-        LabelMapPath    /fluent-bit/etc/labelmap.conf
         Auto_Tag_Options On
         Line_Format     json
 
@@ -56,10 +97,7 @@ data:
     [PARSER]
         Name   cri
         Format regex
-        Regex  ^(?<time>[^ ]+) (?<stream>stdout|stderr) (?<logtag>F) (?<message>.*)$
-
-  labelmap.conf: |
-    {"$.kubernetes.pod_name":"pod"}
+        Regex  ^(?<time>[^ ]+) (?<stream>stdout|stderr) (?<logtag>[^ ]*) (?<message>.*)$
 ---
 apiVersion: apps/v1
 kind: DaemonSet
@@ -77,18 +115,19 @@ spec:
       labels:
         app: fluent-bit
     spec:
+      hostNetwork: true
+      serviceAccountName: fluent-bit
       containers:
         - name: fluent-bit
           image: fluent/fluent-bit:3.2
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 2020
+          securityContext:
+            runAsUser: 0
           volumeMounts:
             - name: varlog
               mountPath: /var/log
-            - name: varlibdockercontainers
-              mountPath: /var/lib/docker/containers
-              readOnly: true
             - name: config
               mountPath: /fluent-bit/etc
           resources:
@@ -102,9 +141,6 @@ spec:
         - name: varlog
           hostPath:
             path: /var/log
-        - name: varlibdockercontainers
-          hostPath:
-            path: /var/lib/docker/containers
         - name: config
           configMap:
             name: fluent-bit-config

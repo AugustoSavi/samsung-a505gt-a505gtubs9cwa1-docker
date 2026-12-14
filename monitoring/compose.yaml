@@ -79,10 +79,13 @@ services:
     #   docker compose --profile tracing up -d tempo
     # Pinned: Tempo >=2.8 restructured the config schema (ingester/compactor
     # keys); 2.6.1 matches monitoring/tempo.yaml as written.
+    # user 65532: the image's default uid (10001) is in the Android app
+    # range that cannot open sockets (EPERM) — AGENTS.md §7.1.
     image: grafana/tempo:2.6.1
     container_name: tempo
     network_mode: host
     restart: unless-stopped
+    user: "65532:65532"
     profiles: ["tracing"]
     command: ["-config.file=/etc/tempo.yaml"]
     volumes:
@@ -93,10 +96,13 @@ services:
     # Item 4 (opt-in, profile "logs"): JSON log backend for the pods'
     # stdout (Fluent Bit shipping). Start explicitly:
     #   docker compose --profile logs up -d loki
+    # user 65532: image default uid 10001 hits the Android app-range
+    # socket EPERM (AGENTS.md §7.1) — observed on the device 2026-12-14.
     image: grafana/loki:latest
     container_name: loki
     network_mode: host
     restart: unless-stopped
+    user: "65532:65532"
     profiles: ["logs"]
     command: ["-config.file=/etc/loki/local-config.yaml"]
     volumes:
