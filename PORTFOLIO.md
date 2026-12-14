@@ -12,8 +12,9 @@ Uma plataforma **production-like** rodando num Samsung Galaxy A50
 (SM-A505GT, Android 11, kernel 4.14, ~3,5 GB de RAM): kernel customizado com
 Docker, k3s nativo, registry privado (Zot), CI/CD reutilizável no GitHub
 Actions, deploy blue/green com HPA, observabilidade (Prometheus/Grafana/
-Alertmanager→Discord) e duas aplicações Spring Boot de demonstração —
-tudo atrás de Tailscale, sem expor nada à internet.
+Alertmanager→Discord, Loki/Fluent Bit para logs e Tempo opt-in para
+traces) e duas aplicações Spring Boot de demonstração — tudo atrás de
+Tailscale, sem expor nada à internet.
 
 ## Arquitetura
 
@@ -42,26 +43,32 @@ flowchart TB
         K3S["k3s · namespace apps<br/>blue/green + HPA 1→2"]
         ROUTER["spring-router<br/>NodePort 30080"]
         SOCAT["socat 30081<br/>socket real p/ tailnet"]
-        PAY["payment-api<br/>NodePort 30082"]
+        PAY["payment-api<br/>logs JSON · NodePort 30082"]
         MDB[("MariaDB 11<br/>ledger")]
         REDIS[("Redis")]
         BKP["backup diário 03:00<br/>retenção 7d + sha256"]
+        FLB["Fluent Bit (DaemonSet)<br/>tail CRI /var/log/containers<br/>filtro kubernetes via API local"]
         K3S --> ROUTER --> SOCAT
         K3S --> PAY --> MDB
         PAY --> REDIS
         MDB -. dump .-> BKP
+        K3S -. stdout JSON .-> FLB
     end
 
-    subgraph OBS["Observabilidade no aparelho"]
+    subgraph OBS["Observabilidade no aparelho (Docker host)"]
         PROM["Prometheus<br/>scrapes + blackbox probes"]
-        GRAF["Grafana<br/>serviços · bateria · SLO"]
+        GRAF["Grafana<br/>serviços · bateria · SLO · logs<br/>/d/payment-api-logs"]
         REC["Recording rules<br/>SLO 99,5% / error budget 30d"]
         AM["Alertmanager"]
         RELAY["relay Discord :19094<br/>webhook só no aparelho"]
         DISC["Discord<br/>alertas + falhas de backup"]
+        LOKI["Loki :3100<br/>perfil logs · UID 65532 · retenção 7d"]
+        TEMPO["Tempo :3200 · OTLP :4318<br/>perfil tracing · desligado (opt-in)"]
         PROM --> REC --> GRAF
         PROM --> AM --> RELAY --> DISC
         BKP -. erro .-> RELAY
+        FLB --> LOKI --> GRAF
+        TEMPO -. datasource provisionado .-> GRAF
     end
 
     APPS --> CI
@@ -76,15 +83,16 @@ flowchart TB
     PAY --> PROM
     PROM -->|"sondas /ping"| SOCAT
     PROM -->|"sondas /ping"| PAY
+    PAY -. OTel agent (OTEL_ENABLED=false) .-> TEMPO
 ```
 
 ## Mapa dos repositórios
 
 | # | Repo | Conteúdo |
 | --- | --- | --- |
-| 1 | `home-server` (este) | Kernel/recovery, k3s, Zot, Termux:Boot, Pi-hole, monitoramento (Prometheus/Grafana/Alertmanager/blackbox), forwarder socat, ADRs e drills |
+| 1 | `home-server` (este) | Kernel/recovery, k3s, Zot, Termux:Boot, Pi-hole, monitoramento (Prometheus/Grafana/Alertmanager/blackbox, Loki + Fluent Bit + dashboard de logs, Tempo opt-in), forwarder socat, ADRs e drills |
 | 2 | `spring-app-ping-lab` | App Spring de referência (`/ping`, `/whoami`, Actuator/Micrometer, OpenAPI versionado) |
-| 3 | `spring-payment-api-lab` | Payment API + ledger append-only (MariaDB, Redis, saldo com idempotência) |
+| 3 | `spring-payment-api-lab` | Payment API + ledger append-only (MariaDB, Redis, saldo com idempotência), DDD/Clean Architecture, logs JSON (`correlationId`/`trace_id`) e tracing OTel opt-in |
 | 4 | `spring-charts-lab` | Charts Helm genéricos `spring-app`/`spring-router`, publicados como **OCI** no Zot |
 | 5 | `spring-pipeline-lab` | Scripts `00`–`08`, workflows reutilizáveis (build/deploy/promote/hpa/load genérico), relatório de escala |
 | 6 | `karate-payment-api-lab` | Testes Karate E2E contra o pod em execução (QA) |
