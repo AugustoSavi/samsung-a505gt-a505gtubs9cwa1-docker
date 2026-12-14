@@ -11,9 +11,12 @@ updates:
     commit-message:
       prefix: "chore(deps)"
   # Imagens dos stacks Docker do aparelho (prometheus/grafana/alertmanager,
-  # pihole, zot). Tags `latest`/`11` flutuantes viram PR de pin/update —
-  # revisar antes de mergear: o A50 tem RAM curta e cada recreate importa.
-  - package-ecosystem: docker
+  # pihole, zot): ecossistema docker-compose (o `docker` só lê Dockerfile/
+  # manifestos k8s; nestes diretórios só há compose.yaml — usar `docker`
+  # fazia todo update falhar). Tags `latest`/`11` flutuantes viram PR de
+  # pin/update — revisar antes de mergear: o A50 tem RAM curta e cada
+  # recreate importa.
+  - package-ecosystem: docker-compose
     directory: /monitoring
     schedule:
       interval: weekly
@@ -23,7 +26,7 @@ updates:
     open-pull-requests-limit: 5
     commit-message:
       prefix: "chore(deps)"
-  - package-ecosystem: docker
+  - package-ecosystem: docker-compose
     directory: /pihole
     schedule:
       interval: weekly
@@ -33,7 +36,7 @@ updates:
     open-pull-requests-limit: 5
     commit-message:
       prefix: "chore(deps)"
-  - package-ecosystem: docker
+  - package-ecosystem: docker-compose
     directory: /zot
     schedule:
       interval: weekly
