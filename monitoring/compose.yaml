@@ -86,7 +86,7 @@ services:
     # keys); 2.6.1 matches monitoring/tempo.yaml as written.
     # user 65532: the image's default uid (10001) is in the Android app
     # range that cannot open sockets (EPERM) — AGENTS.md §7.1.
-    image: grafana/tempo:2.6.1
+    image: grafana/tempo:3.1.2
     container_name: tempo
     network_mode: host
     restart: unless-stopped
