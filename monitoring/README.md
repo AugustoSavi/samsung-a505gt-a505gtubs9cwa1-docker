@@ -246,3 +246,37 @@ su -c 'bash ~/monitoring/mariadb-backup.sh --test-notify'
 restaura num banco descartável cronometrado e confere as contagens —
 executado com sucesso no cluster (detalhes e RTO em
 [`../docs/drill-mariadb.md`](../docs/drill-mariadb.md)).
+
+## Logs JSON + tracing (item 4) — opt-in, ainda não ativado no aparelho
+
+O `spring-payment-api-lab` emite logs JSON (MDC com `correlationId` e,
+com o agent ligado, `trace_id`) e pode exportar traces via OTel
+`javaagent` para o **Tempo**. Os backends ficam versionados aqui como
+**perfis opt-in** do compose (não sobem com o stack padrão — o A50 tem
+~850 MB livres):
+
+```sh
+docker compose --profile tracing up -d tempo   # OTLP :4318, UI/API :3200
+docker compose --profile logs up -d loki        # :3100
+```
+
+- Configs: [`tempo.yaml`](tempo.yaml) (single-binary, retenção 48 h —
+  `grafana/tempo:2.6.1` fixado porque ≥2.8 mudou o schema) e
+  [`loki.yaml`](loki.yaml) (single-binary, retenção 7 d). Dados em
+  `/data/docker/monitoring/{tempo,loki}-data`.
+- O Grafana monta `./grafana/provisioning` (datasources `Tempo`/`Loki`
+  declarativos, nomes novos — não colidem com o Prometheus via API).
+  Vale no próximo `up` do grafana.
+- O shipping dos logs dos pods usa o DaemonSet
+  [`k8s/fluent-bit.yaml`](k8s/fluent-bit.yaml) → **ainda não aplicado**:
+  exige validar o caminho real dos logs CRI neste k3s/Android e o
+  endpoint do Loki acessível dos pods (ver aviso no manifesto).
+- Na app (`spring-payment-api-lab`), o tracing é desligado por padrão
+  (`OTEL_ENABLED=false` nos values); ativar exige também elevar o
+  limite de memória pelo overhead do agent.
+
+Validação feita na estação de trabalho (2026-12-14): suíte `Tests run:
+25, Failures: 0`; stack local com essas configs — POST com
+`X-Correlation-Id` gerou trace `POST /ledger/entries → SELECT/INSERT`
+no Tempo e a linha JSON localizável no Loki por LogQL via
+`correlationId`/`trace_id`.

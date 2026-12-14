@@ -1,0 +1,11 @@
+# Tempo datasource (item 4): mounted into Grafana by compose.yaml
+# (monitoring/grafana/provisioning). Host networking on the phone, so
+# Grafana reaches Tempo at 127.0.0.1:3200.
+apiVersion: 1
+datasources:
+  - name: Tempo
+    type: tempo
+    access: proxy
+    url: http://127.0.0.1:3200
+    editable: true
+    isDefault: false

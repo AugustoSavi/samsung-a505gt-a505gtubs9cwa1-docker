@@ -101,6 +101,8 @@ flowchart TB
 - **Drill de restore**: backup/​restore do MariaDB do ledger executado no cluster — contagens conferem, restore em 4 s (volume de teste pequeno; ver [`docs/drill-mariadb.md`](docs/drill-mariadb.md)).
 - **Segurança**: gitleaks bloqueante nos 9 repos + no job inicial do pipeline, Dependabot semanal (Maven/Docker/Actions), gate Trivy, SBOM CycloneDX, cosign keyless, NetworkPolicy/PDB nos charts, segredos fora do Git (inclusive o webhook do Discord, só no aparelho).
 - **Testes**: suítes JUnit/Testcontainers + contrato OpenAPI anti-drift nas apps; Karate e k6 em repos de QA separados, rodando contra o pod vivo.
+- **DDD/Clean Architecture (2026-12-14)**: payment-api reestruturada em `domain` (puro) → `application` (use cases + ports) → `adapters` (web/JDBC/Redis), com ArchUnit barrando dependência reversa — 25 testes verdes, contratos HTTP intactos (ver `spring-payment-api-lab/README.md`).
+- **Logs JSON + tracing (2026-12-14)**: logs estruturados com `correlationId`/`trace_id` no MDC, javaagent OTel opt-in → Tempo, Loki + datasources versionados sob perfis opt-in do compose; validados ponta-a-ponta na estação de trabalho (trace `POST /ledger/entries → SELECT/INSERT` no Tempo, linha localizada no Loki por `correlationId`). **Ativação no aparelho pendente** — exige validar o path de logs CRI do k3s/Android do Fluent Bit (ver `monitoring/README.md`).
 
 ## Problemas reais enfrentados (e onde estão explicados)
 
@@ -112,7 +114,8 @@ com contexto → decisão → consequências: [`docs/adr/`](docs/adr/).
 ## Limites honestos
 
 É um homelab de um nó só, com ~850 MB de RAM livre em operação: nada de
-cAdvisor, Loki/Tempo pesados ou múltiplas réplicas fora da trilha ativa.
+cAdvisor ou múltiplas réplicas fora da trilha ativa; Loki/Tempo existem
+só como perfis opt-in do compose, desligados por padrão.
 As escolhas registram esses trade-offs explícitamente — são parte do
 aprendizado, não vergonha.
 

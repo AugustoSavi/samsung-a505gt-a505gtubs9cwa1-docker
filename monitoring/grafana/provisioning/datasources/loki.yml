@@ -1,0 +1,12 @@
+# Loki datasource (item 4): JSON logs shipped by Fluent Bit land here;
+# LogQL can filter by correlationId/trace_id to jump to a trace in Tempo.
+apiVersion: 1
+datasources:
+  - name: Loki
+    type: loki
+    access: proxy
+    url: http://127.0.0.1:3100
+    editable: true
+    isDefault: false
+    jsonData:
+      maxLines: 1000

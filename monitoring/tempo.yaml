@@ -1,0 +1,32 @@
+# Tempo (single-binary) — item 4 observability: receives OTLP traces
+# from the apps (OTel javaagent) and serves them to Grafana.
+# Runs as an OPT-IN compose profile ("tracing") on the phone: the A50
+# has ~850MB free RAM and a tight disk, so retention is short (48h) and
+# the service only starts when explicitly enabled (see compose.yaml).
+server:
+  http_listen_port: 3200
+
+distributor:
+  receivers:
+    otlp:
+      protocols:
+        http:
+          endpoint: 0.0.0.0:4318
+        grpc:
+          endpoint: 0.0.0.0:4317
+
+ingester:
+  trace_idle_period: 10s
+  max_block_duration: 1h
+
+compactor:
+  compaction:
+    block_retention: 48h
+
+storage:
+  trace:
+    backend: local
+    wal:
+      path: /var/tempo/wal
+    local:
+      path: /var/tempo/traces

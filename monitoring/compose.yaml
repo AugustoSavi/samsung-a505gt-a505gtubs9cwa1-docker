@@ -68,3 +68,37 @@ services:
       GF_USERS_ALLOW_SIGN_UP: "false"
     volumes:
       - /data/docker/monitoring/grafana-data:/var/lib/grafana
+      # Declarative datasources (Tempo/Loki, item 4). Mounted read-only;
+      # Grafana reads them at startup. Names do not collide with the
+      # API-managed Prometheus datasource created earlier.
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+
+  tempo:
+    # Item 4 (opt-in, profile "tracing"): OTel trace backend. NOT part
+    # of the default stack — start explicitly when apps export traces:
+    #   docker compose --profile tracing up -d tempo
+    # Pinned: Tempo >=2.8 restructured the config schema (ingester/compactor
+    # keys); 2.6.1 matches monitoring/tempo.yaml as written.
+    image: grafana/tempo:2.6.1
+    container_name: tempo
+    network_mode: host
+    restart: unless-stopped
+    profiles: ["tracing"]
+    command: ["-config.file=/etc/tempo.yaml"]
+    volumes:
+      - ./tempo.yaml:/etc/tempo.yaml:ro
+      - /data/docker/monitoring/tempo-data:/var/tempo
+
+  loki:
+    # Item 4 (opt-in, profile "logs"): JSON log backend for the pods'
+    # stdout (Fluent Bit shipping). Start explicitly:
+    #   docker compose --profile logs up -d loki
+    image: grafana/loki:latest
+    container_name: loki
+    network_mode: host
+    restart: unless-stopped
+    profiles: ["logs"]
+    command: ["-config.file=/etc/loki/local-config.yaml"]
+    volumes:
+      - ./loki.yaml:/etc/loki/local-config.yaml:ro
+      - /data/docker/monitoring/loki-data:/loki
