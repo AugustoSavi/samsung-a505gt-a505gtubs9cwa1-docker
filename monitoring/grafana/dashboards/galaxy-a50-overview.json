@@ -1,0 +1,2211 @@
+{
+ "uid": "galaxy-a50-overview",
+ "title": "Galaxy A50 — Homelab (visão geral)",
+ "description": "Dashboard único do homelab: celular A50, Docker, cluster k3s, SLO do /ping, apps Spring (ping-lab) e logs da payment-api (Loki). Fundido dos dashboards galaxy-a50-phone/services/k3s/slo, spring-ping-lab e payment-api-logs.",
+ "tags": [
+  "homelab",
+  "galaxy-a50",
+  "k3s"
+ ],
+ "timezone": "browser",
+ "editable": true,
+ "graphTooltip": 0,
+ "time": {
+  "from": "now-6h",
+  "to": "now"
+ },
+ "timepicker": {},
+ "refresh": "30s",
+ "schemaVersion": 39,
+ "version": 1,
+ "annotations": {
+  "list": []
+ },
+ "templating": {
+  "list": [
+   {
+    "current": {
+     "selected": true,
+     "text": [
+      "/ping",
+      "/whoami"
+     ],
+     "value": [
+      "/ping",
+      "/whoami"
+     ]
+    },
+    "includeAll": false,
+    "label": "URI",
+    "multi": true,
+    "name": "uri",
+    "options": [],
+    "query": "/ping,/whoami",
+    "type": "custom"
+   },
+   {
+    "current": {
+     "selected": true,
+     "text": [
+      "All"
+     ],
+     "value": [
+      "$__all"
+     ]
+    },
+    "includeAll": true,
+    "label": "Level",
+    "multi": true,
+    "name": "level",
+    "options": [
+     {
+      "selected": true,
+      "text": "All",
+      "value": "$__all"
+     },
+     {
+      "selected": false,
+      "text": "INFO",
+      "value": "INFO"
+     },
+     {
+      "selected": false,
+      "text": "WARN",
+      "value": "WARN"
+     },
+     {
+      "selected": false,
+      "text": "ERROR",
+      "value": "ERROR"
+     }
+    ],
+    "query": "INFO,WARN,ERROR",
+    "type": "custom"
+   },
+   {
+    "current": {
+     "selected": true,
+     "text": "",
+     "value": ""
+    },
+    "label": "Correlation ID (X-Correlation-Id)",
+    "name": "corrId",
+    "query": "",
+    "type": "textbox"
+   }
+  ]
+ },
+ "panels": [
+  {
+   "datasource": {
+    "type": "prometheus",
+    "uid": "dg73z1i0zpywwd"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "mappings": [],
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "red",
+        "value": null
+       },
+       {
+        "color": "yellow",
+        "value": 10
+       },
+       {
+        "color": "green",
+        "value": 25
+       }
+      ]
+     },
+     "unit": "percent"
+    },
+    "overrides": []
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 0,
+    "w": 4,
+    "h": 4
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    }
+   },
+   "targets": [
+    {
+     "expr": "slo:error_budget_remaining_percent:30d{job=~\"blackbox-.*\"}",
+     "legendFormat": "{{job}}",
+     "refId": "A"
+    }
+   ],
+   "title": "Error budget restante — 30d (%)",
+   "type": "stat",
+   "id": 1
+  },
+  {
+   "datasource": {
+    "type": "prometheus",
+    "uid": "dg73z1i0zpywwd"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "mappings": [],
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       },
+       {
+        "color": "yellow",
+        "value": 30
+       },
+       {
+        "color": "red",
+        "value": 35
+       }
+      ]
+     },
+     "unit": "celsius"
+    },
+    "overrides": []
+   },
+   "gridPos": {
+    "x": 4,
+    "y": 0,
+    "w": 4,
+    "h": 4
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    }
+   },
+   "targets": [
+    {
+     "expr": "android_battery_temperature_celsius",
+     "refId": "A"
+    }
+   ],
+   "title": "Temp. bateria (°C)",
+   "type": "stat",
+   "id": 2
+  },
+  {
+   "datasource": {
+    "type": "prometheus",
+    "uid": "dg73z1i0zpywwd"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "mappings": [],
+     "max": 100,
+     "min": 0,
+     "unit": "percent"
+    },
+    "overrides": []
+   },
+   "gridPos": {
+    "x": 8,
+    "y": 0,
+    "w": 4,
+    "h": 4
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    }
+   },
+   "targets": [
+    {
+     "expr": "android_battery_percentage",
+     "refId": "A"
+    }
+   ],
+   "title": "Bateria (%)",
+   "type": "gauge",
+   "id": 3
+  },
+  {
+   "datasource": {
+    "type": "prometheus",
+    "uid": "dg73z1i0zpywwd"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "mappings": []
+    },
+    "overrides": []
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 0,
+    "w": 4,
+    "h": 4
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    }
+   },
+   "targets": [
+    {
+     "expr": "count(kube_pod_status_phase{phase=\"Running\"}) - count(kube_pod_status_ready{condition=\"true\"})",
+     "refId": "A"
+    }
+   ],
+   "title": "Pods k3s nao prontos",
+   "type": "stat",
+   "id": 4
+  },
+  {
+   "datasource": {
+    "type": "prometheus",
+    "uid": "dg73z1i0zpywwd"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "mappings": []
+    },
+    "overrides": []
+   },
+   "gridPos": {
+    "x": 16,
+    "y": 0,
+    "w": 4,
+    "h": 4
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    }
+   },
+   "targets": [
+    {
+     "expr": "sum(ALERTS{alertstate=\"firing\"})",
+     "refId": "A"
+    }
+   ],
+   "title": "Alertas disparando agora",
+   "type": "stat",
+   "id": 5
+  },
+  {
+   "datasource": {
+    "type": "prometheus",
+    "uid": "dg73z1i0zpywwd"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "mappings": []
+    },
+    "overrides": []
+   },
+   "gridPos": {
+    "x": 20,
+    "y": 0,
+    "w": 4,
+    "h": 4
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    }
+   },
+   "targets": [
+    {
+     "expr": "count(up == 1)",
+     "refId": "A"
+    }
+   ],
+   "title": "Targets Prometheus UP",
+   "type": "stat",
+   "id": 6
+  },
+  {
+   "type": "row",
+   "title": "📱 Celular Galaxy A50 — bateria, sensores e host",
+   "collapsed": false,
+   "gridPos": {
+    "x": 0,
+    "y": 4,
+    "w": 24,
+    "h": 1
+   },
+   "id": 7,
+   "panels": []
+  },
+  {
+   "datasource": {
+    "type": "prometheus",
+    "uid": "dg73z1i0zpywwd"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "mappings": [],
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       },
+       {
+        "color": "yellow",
+        "value": 30
+       },
+       {
+        "color": "red",
+        "value": 35
+       }
+      ]
+     },
+     "unit": "celsius"
+    },
+    "overrides": []
+   },
+   "gridPos": {
+    "h": 4,
+    "w": 5,
+    "x": 0,
+    "y": 5
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    }
+   },
+   "targets": [
+    {
+     "expr": "android_battery_temperature_celsius",
+     "refId": "A"
+    }
+   ],
+   "title": "Temperatura da bateria (°C) — alerta > 30,0",
+   "type": "stat",
+   "id": 8
+  },
+  {
+   "datasource": {
+    "type": "prometheus",
+    "uid": "dg73z1i0zpywwd"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "mappings": [],
+     "max": 100,
+     "min": 0,
+     "unit": "percent"
+    },
+    "overrides": []
+   },
+   "gridPos": {
+    "h": 4,
+    "w": 4,
+    "x": 5,
+    "y": 5
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    }
+   },
+   "targets": [
+    {
+     "expr": "android_battery_percentage",
+     "refId": "A"
+    }
+   ],
+   "title": "Bateria (%)",
+   "type": "gauge",
+   "id": 9
+  },
+  {
+   "datasource": {
+    "type": "prometheus",
+    "uid": "dg73z1i0zpywwd"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "mappings": [],
+     "unit": "volt"
+    },
+    "overrides": []
+   },
+   "gridPos": {
+    "h": 4,
+    "w": 4,
+    "x": 9,
+    "y": 5
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    }
+   },
+   "targets": [
+    {
+     "expr": "android_battery_voltage_volts",
+     "refId": "A"
+    }
+   ],
+   "title": "Tensão (V)",
+   "type": "stat",
+   "id": 10
+  },
+  {
+   "datasource": {
+    "type": "prometheus",
+    "uid": "dg73z1i0zpywwd"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "mappings": [],
+     "unit": "ampere"
+    },
+    "overrides": []
+   },
+   "gridPos": {
+    "h": 4,
+    "w": 4,
+    "x": 13,
+    "y": 5
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    }
+   },
+   "targets": [
+    {
+     "expr": "android_battery_current_average_amperes",
+     "refId": "A"
+    }
+   ],
+   "title": "Corrente média (A)",
+   "type": "stat",
+   "id": 11
+  },
+  {
+   "datasource": {
+    "type": "prometheus",
+    "uid": "dg73z1i0zpywwd"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "mappings": [
+      {
+       "text": "DOWN",
+       "type": "value",
+       "value": 0
+      },
+      {
+       "text": "UP",
+       "type": "value",
+       "value": 1
+      }
+     ]
+    },
+    "overrides": []
+   },
+   "gridPos": {
+    "h": 4,
+    "w": 3,
+    "x": 17,
+    "y": 5
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    }
+   },
+   "targets": [
+    {
+     "expr": "up{job=\"android_sensors\"}",
+     "refId": "A"
+    }
+   ],
+   "title": "Exporter do celular (9101)",
+   "type": "stat",
+   "id": 12
+  },
+  {
+   "datasource": {
+    "type": "prometheus",
+    "uid": "dg73z1i0zpywwd"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "mappings": []
+    },
+    "overrides": []
+   },
+   "gridPos": {
+    "h": 4,
+    "w": 4,
+    "x": 20,
+    "y": 5
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    }
+   },
+   "targets": [
+    {
+     "expr": "count(android_sensor_reporting == 1)",
+     "refId": "A"
+    }
+   ],
+   "title": "Sensores reportando",
+   "type": "stat",
+   "id": 13
+  },
+  {
+   "datasource": {
+    "type": "prometheus",
+    "uid": "dg73z1i0zpywwd"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       },
+       {
+        "color": "yellow",
+        "value": 30
+       },
+       {
+        "color": "red",
+        "value": 35
+       }
+      ]
+     },
+     "unit": "celsius"
+    },
+    "overrides": []
+   },
+   "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 0,
+    "y": 9
+   },
+   "options": {},
+   "targets": [
+    {
+     "expr": "android_battery_temperature_celsius",
+     "legendFormat": "temperatura",
+     "refId": "A"
+    }
+   ],
+   "title": "Temperatura da bateria (°C) — linha de alerta em 30,0",
+   "type": "timeseries",
+   "id": 14
+  },
+  {
+   "datasource": {
+    "type": "prometheus",
+    "uid": "dg73z1i0zpywwd"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "max": 100,
+     "min": 0,
+     "unit": "percent"
+    },
+    "overrides": []
+   },
+   "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 12,
+    "y": 9
+   },
+   "options": {},
+   "targets": [
+    {
+     "expr": "android_battery_percentage",
+     "legendFormat": "carga",
+     "refId": "A"
+    }
+   ],
+   "title": "Carga da bateria (%)",
+   "type": "timeseries",
+   "id": 15
+  },
+  {
+   "datasource": {
+    "type": "prometheus",
+    "uid": "dg73z1i0zpywwd"
+   },
+   "fieldConfig": {
+    "defaults": {},
+    "overrides": []
+   },
+   "gridPos": {
+    "h": 7,
+    "w": 12,
+    "x": 0,
+    "y": 17
+   },
+   "options": {},
+   "targets": [
+    {
+     "expr": "android_battery_voltage_volts",
+     "legendFormat": "tensão V",
+     "refId": "A"
+    },
+    {
+     "expr": "android_battery_current_average_amperes",
+     "legendFormat": "corrente média A",
+     "refId": "B"
+    },
+    {
+     "expr": "android_battery_current_amperes",
+     "legendFormat": "corrente A",
+     "refId": "C"
+    }
+   ],
+   "title": "Tensão (V) e corrente média (A)",
+   "type": "timeseries",
+   "id": 16
+  },
+  {
+   "datasource": {
+    "type": "prometheus",
+    "uid": "dg73z1i0zpywwd"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "Ah"
+    },
+    "overrides": []
+   },
+   "gridPos": {
+    "h": 7,
+    "w": 12,
+    "x": 12,
+    "y": 17
+   },
+   "options": {},
+   "targets": [
+    {
+     "expr": "android_battery_charge_counter_ampere_hours",
+     "legendFormat": "Ah",
+     "refId": "A"
+    }
+   ],
+   "title": "Contador de carga (Ah)",
+   "type": "timeseries",
+   "id": 17
+  },
+  {
+   "datasource": {
+    "type": "prometheus",
+    "uid": "dg73z1i0zpywwd"
+   },
+   "fieldConfig": {
+    "defaults": {},
+    "overrides": []
+   },
+   "gridPos": {
+    "h": 6,
+    "w": 12,
+    "x": 0,
+    "y": 24
+   },
+   "options": {},
+   "targets": [
+    {
+     "expr": "android_battery_state",
+     "format": "table",
+     "refId": "A"
+    }
+   ],
+   "title": "Estado da bateria (saúde/status/conexão)",
+   "type": "table",
+   "id": 18
+  },
+  {
+   "datasource": {
+    "type": "prometheus",
+    "uid": "dg73z1i0zpywwd"
+   },
+   "fieldConfig": {
+    "defaults": {},
+    "overrides": []
+   },
+   "gridPos": {
+    "h": 6,
+    "w": 12,
+    "x": 12,
+    "y": 24
+   },
+   "options": {},
+   "targets": [
+    {
+     "expr": "host_info",
+     "format": "table",
+     "refId": "A"
+    }
+   ],
+   "title": "Aparelho (host_info)",
+   "type": "table",
+   "id": 19
+  },
+  {
+   "datasource": {
+    "type": "prometheus",
+    "uid": "dg73z1i0zpywwd"
+   },
+   "fieldConfig": {
+    "defaults": {},
+    "overrides": []
+   },
+   "gridPos": {
+    "h": 8,
+    "w": 8,
+    "x": 16,
+    "y": 30
+   },
+   "options": {},
+   "targets": [
+    {
+     "expr": "host_processes{state=\"running\"}",
+     "legendFormat": "procs running",
+     "refId": "A"
+    },
+    {
+     "expr": "host_processes{state=\"total\"}",
+     "legendFormat": "procs total",
+     "refId": "B"
+    },
+    {
+     "expr": "node_load1{job=\"node-exporter\"}",
+     "legendFormat": "load1 (no k3s)",
+     "refId": "C"
+    }
+   ],
+   "title": "Celular: processos running/total + load1 do no",
+   "type": "timeseries",
+   "id": 20
+  },
+  {
+   "datasource": {
+    "type": "prometheus",
+    "uid": "dg73z1i0zpywwd"
+   },
+   "fieldConfig": {
+    "defaults": {},
+    "overrides": []
+   },
+   "gridPos": {
+    "h": 7,
+    "w": 12,
+    "x": 0,
+    "y": 38
+   },
+   "options": {},
+   "targets": [
+    {
+     "expr": "host_filesystem_usage_percent",
+     "format": "table",
+     "refId": "A"
+    }
+   ],
+   "title": "Celular: uso (%) dos filesystems",
+   "type": "table",
+   "id": 21
+  },
+  {
+   "type": "row",
+   "title": "🐳 Docker no celular",
+   "collapsed": false,
+   "gridPos": {
+    "x": 0,
+    "y": 46,
+    "w": 24,
+    "h": 1
+   },
+   "id": 22,
+   "panels": []
+  },
+  {
+   "datasource": {
+    "type": "prometheus",
+    "uid": "dg73z1i0zpywwd"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "mappings": []
+    },
+    "overrides": []
+   },
+   "gridPos": {
+    "h": 4,
+    "w": 5,
+    "x": 0,
+    "y": 47
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    }
+   },
+   "targets": [
+    {
+     "expr": "count(docker_container_info{state=\"running\"})",
+     "refId": "A"
+    }
+   ],
+   "title": "Containers Docker rodando",
+   "type": "stat",
+   "id": 23
+  },
+  {
+   "datasource": {
+    "type": "prometheus",
+    "uid": "dg73z1i0zpywwd"
+   },
+   "fieldConfig": {
+    "defaults": {},
+    "overrides": []
+   },
+   "gridPos": {
+    "h": 8,
+    "w": 24,
+    "x": 0,
+    "y": 51
+   },
+   "options": {},
+   "targets": [
+    {
+     "expr": "docker_container_info",
+     "format": "table",
+     "refId": "A"
+    },
+    {
+     "expr": "docker_container_cpu_percent",
+     "format": "table",
+     "refId": "B"
+    },
+    {
+     "expr": "docker_container_memory_usage_bytes{type=\"usage\"} / 1024 / 1024",
+     "format": "table",
+     "refId": "C"
+    },
+    {
+     "expr": "docker_container_restarts_total",
+     "format": "table",
+     "refId": "D"
+    }
+   ],
+   "title": "Servicos do celular: containers Docker (nome, imagem, estado, CPU%, mem MB, restarts)",
+   "type": "table",
+   "id": 24
+  },
+  {
+   "datasource": {
+    "type": "prometheus",
+    "uid": "dg73z1i0zpywwd"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percent"
+    },
+    "overrides": []
+   },
+   "gridPos": {
+    "h": 7,
+    "w": 12,
+    "x": 0,
+    "y": 59
+   },
+   "options": {},
+   "targets": [
+    {
+     "expr": "docker_container_cpu_percent",
+     "legendFormat": "{{container}}",
+     "refId": "A"
+    }
+   ],
+   "title": "Docker: CPU por container (%)",
+   "type": "timeseries",
+   "id": 25
+  },
+  {
+   "datasource": {
+    "type": "prometheus",
+    "uid": "dg73z1i0zpywwd"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "bytes"
+    },
+    "overrides": []
+   },
+   "gridPos": {
+    "h": 7,
+    "w": 12,
+    "x": 12,
+    "y": 59
+   },
+   "options": {},
+   "targets": [
+    {
+     "expr": "docker_container_memory_usage_bytes{type=\"usage\"}",
+     "legendFormat": "{{container}}",
+     "refId": "A"
+    }
+   ],
+   "title": "Docker: memoria por container",
+   "type": "timeseries",
+   "id": 26
+  },
+  {
+   "type": "row",
+   "title": "☸️ Cluster k3s — serviços e recursos",
+   "collapsed": false,
+   "gridPos": {
+    "x": 0,
+    "y": 67,
+    "w": 24,
+    "h": 1
+   },
+   "id": 27,
+   "panels": []
+  },
+  {
+   "datasource": {
+    "type": "prometheus",
+    "uid": "dg73z1i0zpywwd"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "mappings": []
+    },
+    "overrides": []
+   },
+   "gridPos": {
+    "h": 4,
+    "w": 6,
+    "x": 0,
+    "y": 68
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    }
+   },
+   "targets": [
+    {
+     "expr": "count(kube_pod_status_phase{phase=\"Running\"})",
+     "refId": "A"
+    }
+   ],
+   "title": "Pods Running",
+   "type": "stat",
+   "id": 28
+  },
+  {
+   "datasource": {
+    "type": "prometheus",
+    "uid": "dg73z1i0zpywwd"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "mappings": []
+    },
+    "overrides": []
+   },
+   "gridPos": {
+    "h": 4,
+    "w": 6,
+    "x": 6,
+    "y": 68
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    }
+   },
+   "targets": [
+    {
+     "expr": "count(kube_pod_status_phase{phase=\"Running\"}) - count(kube_pod_status_ready{condition=\"true\"})",
+     "refId": "A"
+    }
+   ],
+   "title": "Pods Running nao prontos",
+   "type": "stat",
+   "id": 29
+  },
+  {
+   "datasource": {
+    "type": "prometheus",
+    "uid": "dg73z1i0zpywwd"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "mappings": []
+    },
+    "overrides": []
+   },
+   "gridPos": {
+    "h": 4,
+    "w": 6,
+    "x": 12,
+    "y": 68
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    }
+   },
+   "targets": [
+    {
+     "expr": "count(kube_service_info)",
+     "refId": "A"
+    }
+   ],
+   "title": "Servicos (Service objects)",
+   "type": "stat",
+   "id": 30
+  },
+  {
+   "datasource": {
+    "type": "prometheus",
+    "uid": "dg73z1i0zpywwd"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "mappings": [],
+     "max": 100,
+     "min": 0,
+     "unit": "percent"
+    },
+    "overrides": []
+   },
+   "gridPos": {
+    "h": 4,
+    "w": 6,
+    "x": 18,
+    "y": 68
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    }
+   },
+   "targets": [
+    {
+     "expr": "100 - (avg(rate(node_cpu_seconds_total{job=\"node-exporter\",mode=\"idle\"}[2m])) * 100)",
+     "refId": "A"
+    }
+   ],
+   "title": "CPU do no A50 (%)",
+   "type": "gauge",
+   "id": 31
+  },
+  {
+   "datasource": {
+    "type": "prometheus",
+    "uid": "dg73z1i0zpywwd"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "mappings": [],
+     "max": 100,
+     "min": 0,
+     "unit": "percent"
+    },
+    "overrides": []
+   },
+   "gridPos": {
+    "h": 4,
+    "w": 6,
+    "x": 0,
+    "y": 72
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    }
+   },
+   "targets": [
+    {
+     "expr": "node_memory_MemAvailable_bytes{job=\"node-exporter\"} / node_memory_MemTotal_bytes{job=\"node-exporter\"} * 100",
+     "refId": "A"
+    }
+   ],
+   "title": "Memoria do no disponivel (%)",
+   "type": "gauge",
+   "id": 32
+  },
+  {
+   "datasource": {
+    "type": "prometheus",
+    "uid": "dg73z1i0zpywwd"
+   },
+   "fieldConfig": {
+    "defaults": {},
+    "overrides": []
+   },
+   "gridPos": {
+    "h": 8,
+    "w": 18,
+    "x": 6,
+    "y": 72
+   },
+   "options": {},
+   "targets": [
+    {
+     "expr": "kube_pod_info",
+     "format": "table",
+     "refId": "A"
+    },
+    {
+     "expr": "kube_pod_container_status_ready",
+     "format": "table",
+     "refId": "B"
+    },
+    {
+     "expr": "kube_pod_container_status_restarts_total",
+     "format": "table",
+     "refId": "C"
+    },
+    {
+     "expr": "kube_pod_container_resource_requests{resource=\"cpu\",unit=\"core\"}",
+     "format": "table",
+     "refId": "D"
+    },
+    {
+     "expr": "kube_pod_container_resource_requests{resource=\"memory\",unit=\"byte\"}",
+     "format": "table",
+     "refId": "E"
+    }
+   ],
+   "title": "Pods: namespace/pod/no, pronto, restarts, req CPU/mem",
+   "type": "table",
+   "id": 33
+  },
+  {
+   "datasource": {
+    "type": "prometheus",
+    "uid": "dg73z1i0zpywwd"
+   },
+   "fieldConfig": {
+    "defaults": {},
+    "overrides": []
+   },
+   "gridPos": {
+    "h": 7,
+    "w": 12,
+    "x": 0,
+    "y": 80
+   },
+   "options": {},
+   "targets": [
+    {
+     "expr": "kube_horizontalpodautoscaler_status_current_replicas",
+     "legendFormat": "atual {{horizontalpodautoscaler}}",
+     "refId": "A"
+    },
+    {
+     "expr": "kube_horizontalpodautoscaler_spec_min_replicas",
+     "legendFormat": "min {{horizontalpodautoscaler}}",
+     "refId": "B"
+    },
+    {
+     "expr": "kube_horizontalpodautoscaler_spec_max_replicas",
+     "legendFormat": "max {{horizontalpodautoscaler}}",
+     "refId": "C"
+    }
+   ],
+   "title": "HPA: replicas atuais (min/max)",
+   "type": "timeseries",
+   "id": 34
+  },
+  {
+   "datasource": {
+    "type": "prometheus",
+    "uid": "dg73z1i0zpywwd"
+   },
+   "fieldConfig": {
+    "defaults": {},
+    "overrides": []
+   },
+   "gridPos": {
+    "h": 7,
+    "w": 12,
+    "x": 12,
+    "y": 80
+   },
+   "options": {},
+   "targets": [
+    {
+     "expr": "up",
+     "legendFormat": "{{job}}",
+     "refId": "A"
+    }
+   ],
+   "title": "Targets Prometheus (up)",
+   "type": "timeseries",
+   "id": 35
+  },
+  {
+   "datasource": {
+    "type": "prometheus",
+    "uid": "dg73z1i0zpywwd"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percent"
+    },
+    "overrides": []
+   },
+   "gridPos": {
+    "h": 7,
+    "w": 12,
+    "x": 0,
+    "y": 87
+   },
+   "options": {},
+   "targets": [
+    {
+     "expr": "100 - (avg(rate(node_cpu_seconds_total{job=\"node-exporter\",mode=\"idle\"}[5m])) * 100)",
+     "legendFormat": "CPU %",
+     "refId": "A"
+    }
+   ],
+   "title": "CPU do no (%) — historico",
+   "type": "timeseries",
+   "id": 36
+  },
+  {
+   "datasource": {
+    "type": "prometheus",
+    "uid": "dg73z1i0zpywwd"
+   },
+   "fieldConfig": {
+    "defaults": {},
+    "overrides": []
+   },
+   "gridPos": {
+    "h": 7,
+    "w": 12,
+    "x": 12,
+    "y": 87
+   },
+   "options": {},
+   "targets": [
+    {
+     "expr": "node_load1{job=\"node-exporter\"}",
+     "legendFormat": "load1",
+     "refId": "A"
+    }
+   ],
+   "title": "Load average do no",
+   "type": "timeseries",
+   "id": 37
+  },
+  {
+   "type": "row",
+   "title": "🎯 SLO e error budget — /ping (alvo 99,5%)",
+   "collapsed": false,
+   "gridPos": {
+    "x": 0,
+    "y": 95,
+    "w": 24,
+    "h": 1
+   },
+   "id": 38,
+   "panels": []
+  },
+  {
+   "datasource": {
+    "type": "prometheus",
+    "uid": "dg73z1i0zpywwd"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "max": 1,
+     "min": 0,
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "red",
+        "value": null
+       },
+       {
+        "color": "yellow",
+        "value": 0.99
+       },
+       {
+        "color": "green",
+        "value": 0.995
+       }
+      ]
+     },
+     "unit": "percentunit"
+    },
+    "overrides": []
+   },
+   "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 0,
+    "y": 96
+   },
+   "options": {},
+   "targets": [
+    {
+     "expr": "slo:probe_success:avg_1h{job=~\"blackbox-.*\"}",
+     "legendFormat": "{{job}}",
+     "refId": "A"
+    }
+   ],
+   "title": "Disponibilidade — janela de 1h (alvo 99,5%)",
+   "type": "timeseries",
+   "id": 39
+  },
+  {
+   "datasource": {
+    "type": "prometheus",
+    "uid": "dg73z1i0zpywwd"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "max": 1,
+     "min": 0,
+     "unit": "none"
+    },
+    "overrides": []
+   },
+   "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 12,
+    "y": 96
+   },
+   "options": {},
+   "targets": [
+    {
+     "expr": "probe_success{job=~\"blackbox-.*\"}",
+     "legendFormat": "{{job}}",
+     "refId": "A"
+    }
+   ],
+   "title": "Probe atual (1 = respondeu 200 + pong)",
+   "type": "timeseries",
+   "id": 40
+  },
+  {
+   "datasource": {
+    "type": "prometheus",
+    "uid": "dg73z1i0zpywwd"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "mappings": [],
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "red",
+        "value": null
+       },
+       {
+        "color": "yellow",
+        "value": 10
+       },
+       {
+        "color": "green",
+        "value": 25
+       }
+      ]
+     },
+     "unit": "percent"
+    },
+    "overrides": []
+   },
+   "gridPos": {
+    "h": 4,
+    "w": 6,
+    "x": 0,
+    "y": 104
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    }
+   },
+   "targets": [
+    {
+     "expr": "slo:error_budget_remaining_percent:30d{job=~\"blackbox-.*\"}",
+     "legendFormat": "{{job}}",
+     "refId": "A"
+    }
+   ],
+   "title": "Error budget restante — 30d (%)",
+   "type": "stat",
+   "id": 41
+  },
+  {
+   "datasource": {
+    "type": "prometheus",
+    "uid": "dg73z1i0zpywwd"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "mappings": [],
+     "unit": "none"
+    },
+    "overrides": []
+   },
+   "gridPos": {
+    "h": 4,
+    "w": 6,
+    "x": 6,
+    "y": 104
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    }
+   },
+   "targets": [
+    {
+     "expr": "slo:downtime_minutes:30d{job=~\"blackbox-.*\"}",
+     "legendFormat": "{{job}}",
+     "refId": "A"
+    }
+   ],
+   "title": "Downtime acumulado — 30d (min)",
+   "type": "stat",
+   "id": 42
+  },
+  {
+   "datasource": {
+    "type": "prometheus",
+    "uid": "dg73z1i0zpywwd"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       },
+       {
+        "color": "yellow",
+        "value": 50
+       },
+       {
+        "color": "red",
+        "value": 100
+       }
+      ]
+     },
+     "unit": "percent"
+    },
+    "overrides": []
+   },
+   "gridPos": {
+    "h": 4,
+    "w": 12,
+    "x": 12,
+    "y": 104
+   },
+   "options": {},
+   "targets": [
+    {
+     "expr": "slo:error_budget_consumed_percent:30d{job=~\"blackbox-.*\"}",
+     "legendFormat": "{{job}}",
+     "refId": "A"
+    }
+   ],
+   "title": "Error budget consumido — 30d (%)",
+   "type": "timeseries",
+   "id": 43
+  },
+  {
+   "datasource": {
+    "type": "prometheus",
+    "uid": "dg73z1i0zpywwd"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percentunit"
+    },
+    "overrides": []
+   },
+   "gridPos": {
+    "h": 6,
+    "w": 12,
+    "x": 0,
+    "y": 108
+   },
+   "options": {},
+   "targets": [
+    {
+     "expr": "slo:probe_success:avg_7d{job=~\"blackbox-.*\"}",
+     "format": "table",
+     "legendFormat": "7d {{job}}",
+     "refId": "A"
+    },
+    {
+     "expr": "slo:probe_success:avg_30d{job=~\"blackbox-.*\"}",
+     "format": "table",
+     "legendFormat": "30d {{job}}",
+     "refId": "B"
+    }
+   ],
+   "title": "Disponibilidade por janela (7d e 30d)",
+   "type": "table",
+   "id": 44
+  },
+  {
+   "datasource": {
+    "type": "prometheus",
+    "uid": "dg73z1i0zpywwd"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s"
+    },
+    "overrides": []
+   },
+   "gridPos": {
+    "h": 6,
+    "w": 12,
+    "x": 12,
+    "y": 108
+   },
+   "options": {},
+   "targets": [
+    {
+     "expr": "probe_duration_seconds{job=~\"blackbox-.*\"}",
+     "legendFormat": "{{job}}",
+     "refId": "A"
+    }
+   ],
+   "title": "Duração da sonda (s)",
+   "type": "timeseries",
+   "id": 45
+  },
+  {
+   "datasource": {
+    "type": "prometheus",
+    "uid": "dg73z1i0zpywwd"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "mappings": []
+    },
+    "overrides": []
+   },
+   "gridPos": {
+    "h": 4,
+    "w": 6,
+    "x": 0,
+    "y": 114
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    }
+   },
+   "targets": [
+    {
+     "expr": "sum(ALERTS{alertstate=\"firing\"})",
+     "refId": "A"
+    }
+   ],
+   "title": "Alertas disparando agora",
+   "type": "stat",
+   "id": 46
+  },
+  {
+   "datasource": {
+    "type": "prometheus",
+    "uid": "dg73z1i0zpywwd"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "mappings": [],
+     "unit": "none"
+    },
+    "overrides": []
+   },
+   "gridPos": {
+    "h": 4,
+    "w": 6,
+    "x": 6,
+    "y": 114
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    }
+   },
+   "targets": [
+    {
+     "expr": "probe_success{job=~\"blackbox-.*\"}",
+     "legendFormat": "{{job}}",
+     "refId": "A"
+    }
+   ],
+   "title": "Blackbox exporter (9115)",
+   "type": "stat",
+   "id": 47
+  },
+  {
+   "gridPos": {
+    "h": 4,
+    "w": 12,
+    "x": 12,
+    "y": 114
+   },
+   "options": {
+    "content": "Alvo: **99,5% em 30 dias** por serviço (= 216 min de downtime tolerado).\n\n- Fonte: `probe_success` do blackbox (1 = HTTP 200 + corpo `pong`).\n- Janelas/recording rules: `monitoring/recording-rules.yml`. No bootstrap, a janela de 30d cobre só o período já coletado.\n- Abaixo de **25%** de budget restante, dispara `SLOErrorBudgetLow` (1h) no Discord.",
+    "mode": "markdown"
+   },
+   "title": "Como ler",
+   "type": "text",
+   "id": 48
+  },
+  {
+   "type": "row",
+   "title": "🍃 Spring Ping Lab",
+   "collapsed": false,
+   "gridPos": {
+    "x": 0,
+    "y": 119,
+    "w": 24,
+    "h": 1
+   },
+   "id": 49,
+   "panels": []
+  },
+  {
+   "datasource": {
+    "type": "prometheus",
+    "uid": "dg73z1i0zpywwd"
+   },
+   "description": "1 = Prometheus esta raspando /actuator/prometheus com sucesso.",
+   "fieldConfig": {
+    "defaults": {
+     "mappings": [
+      {
+       "result": {
+        "color": "red",
+        "text": "DOWN"
+       },
+       "type": "value",
+       "value": "0"
+      },
+      {
+       "result": {
+        "color": "green",
+        "text": "UP"
+       },
+       "type": "value",
+       "value": "1"
+      }
+     ],
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       }
+      ]
+     }
+    },
+    "overrides": []
+   },
+   "gridPos": {
+    "h": 4,
+    "w": 6,
+    "x": 0,
+    "y": 120
+   },
+   "id": 50,
+   "options": {
+    "colorMode": "value",
+    "graphMode": "none",
+    "justifyMode": "auto",
+    "textMode": "name"
+   },
+   "targets": [
+    {
+     "expr": "up{job=\"spring-app\"}",
+     "legendFormat": "up",
+     "refId": "A"
+    }
+   ],
+   "title": "Alvo Prometheus (up)",
+   "type": "stat"
+  },
+  {
+   "datasource": {
+    "type": "prometheus",
+    "uid": "dg73z1i0zpywwd"
+   },
+   "description": "Requisicoes por segundo por resultado (outcome), todas as URIs.",
+   "fieldConfig": {
+    "defaults": {
+     "unit": "reqps"
+    },
+    "overrides": []
+   },
+   "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 6,
+    "y": 120
+   },
+   "id": 51,
+   "targets": [
+    {
+     "expr": "sum by (outcome) (rate(http_server_requests_seconds_count{application=\"spring-ping-lab\",uri=~\"$uri\"}[2m]))",
+     "legendFormat": "{{outcome}}",
+     "refId": "A"
+    }
+   ],
+   "title": "Taxa de requisicoes HTTP (req/s)",
+   "type": "timeseries"
+  },
+  {
+   "datasource": {
+    "type": "prometheus",
+    "uid": "dg73z1i0zpywwd"
+   },
+   "description": "Histograma http_server_requests_seconds_bucket (percentiles-histogram habilitado no application.yml).",
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s"
+    },
+    "overrides": []
+   },
+   "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 18,
+    "y": 120
+   },
+   "id": 52,
+   "targets": [
+    {
+     "expr": "histogram_quantile(0.95, sum by (le, uri) (rate(http_server_requests_seconds_bucket{application=\"spring-ping-lab\",uri=~\"$uri\"}[2m])))",
+     "legendFormat": "{{uri}} p95",
+     "refId": "A"
+    }
+   ],
+   "title": "Latencia HTTP p95 por URI (s)",
+   "type": "timeseries"
+  },
+  {
+   "datasource": {
+    "type": "prometheus",
+    "uid": "dg73z1i0zpywwd"
+   },
+   "description": "Fracao de respostas 5xx sobre o total (janela de 2m).",
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percent"
+    },
+    "overrides": []
+   },
+   "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 0,
+    "y": 128
+   },
+   "id": 53,
+   "targets": [
+    {
+     "expr": "100 * sum(rate(http_server_requests_seconds_count{application=\"spring-ping-lab\",status=~\"5..\"}[2m])) / sum(rate(http_server_requests_seconds_count{application=\"spring-ping-lab\"}[2m]))",
+     "legendFormat": "5xx %",
+     "refId": "A"
+    }
+   ],
+   "title": "Taxa de erro HTTP 5xx (%)",
+   "type": "timeseries"
+  },
+  {
+   "datasource": {
+    "type": "prometheus",
+    "uid": "dg73z1i0zpywwd"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "bytes"
+    },
+    "overrides": []
+   },
+   "gridPos": {
+    "h": 8,
+    "w": 9,
+    "x": 12,
+    "y": 128
+   },
+   "id": 54,
+   "targets": [
+    {
+     "expr": "jvm_memory_used_bytes{application=\"spring-ping-lab\",area=\"heap\"}",
+     "legendFormat": "{{instance}} heap",
+     "refId": "A"
+    }
+   ],
+   "title": "JVM heap usada (bytes)",
+   "type": "timeseries"
+  },
+  {
+   "datasource": {
+    "type": "prometheus",
+    "uid": "dg73z1i0zpywwd"
+   },
+   "description": "process_cpu_usage e a fracao de 1 core; multiplicado por 100 p/ %. Correlaciona com o HPA (target 70% do request de 100m).",
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percent"
+    },
+    "overrides": []
+   },
+   "gridPos": {
+    "h": 8,
+    "w": 9,
+    "x": 21,
+    "y": 128
+   },
+   "id": 55,
+   "targets": [
+    {
+     "expr": "100 * process_cpu_usage{application=\"spring-ping-lab\"}",
+     "legendFormat": "{{instance}} cpu",
+     "refId": "A"
+    }
+   ],
+   "title": "CPU do processo (%)",
+   "type": "timeseries"
+  },
+  {
+   "type": "row",
+   "title": "💳 Payment API — logs (Loki)",
+   "collapsed": false,
+   "gridPos": {
+    "x": 0,
+    "y": 137,
+    "w": 24,
+    "h": 1
+   },
+   "id": 56,
+   "panels": []
+  },
+  {
+   "datasource": {
+    "type": "loki",
+    "uid": "loki"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "color": {
+      "mode": "palette-classic"
+     },
+     "unit": "short"
+    },
+    "overrides": []
+   },
+   "gridPos": {
+    "h": 8,
+    "w": 24,
+    "x": 0,
+    "y": 138
+   },
+   "id": 57,
+   "options": {
+    "legend": {
+     "calcs": [],
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "none"
+    }
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "loki",
+      "uid": "loki"
+     },
+     "editorMode": "code",
+     "expr": "count_over_time({job=\"pod-logs\", app_kubernetes_io_instance=\"payment-api\"} [$__interval])",
+     "legendFormat": "linhas/s ({{app_kubernetes_io_name}})",
+     "queryType": "range",
+     "refId": "A"
+    }
+   ],
+   "title": "Volume de logs — payment-api",
+   "type": "timeseries"
+  },
+  {
+   "datasource": {
+    "type": "loki",
+    "uid": "loki"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "color": {
+      "mode": "palette-classic"
+     },
+     "unit": "short"
+    },
+    "overrides": []
+   },
+   "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 0,
+    "y": 146
+   },
+   "id": 58,
+   "options": {
+    "displayMode": "gradient",
+    "maxVis": "10",
+    "minVis": "2",
+    "namePlacement": "auto",
+    "orientation": "auto",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "showValue": "auto",
+    "sizing": "auto",
+    "text": {},
+    "valueSize": 14
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "loki",
+      "uid": "loki"
+     },
+     "editorMode": "code",
+     "expr": "sum by (level) (count_over_time({job=\"pod-logs\", app_kubernetes_io_instance=\"payment-api\"} | json | level=~\"$level\" [5m]))",
+     "legendFormat": "{{level}}",
+     "queryType": "instant",
+     "refId": "A"
+    }
+   ],
+   "title": "Linhas por nível (últimos 5 min)",
+   "type": "barchart"
+  },
+  {
+   "datasource": {
+    "type": "loki",
+    "uid": "loki"
+   },
+   "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 12,
+    "y": 146
+   },
+   "id": 59,
+   "options": {
+    "dedupStrategy": "none",
+    "enableLogDetails": true,
+    "prettifyJSON": true,
+    "showCommonLabels": false,
+    "showLabels": false,
+    "showTime": true,
+    "sortOrder": "Descending",
+    "wrapLogMessage": true
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "loki",
+      "uid": "loki"
+     },
+     "editorMode": "code",
+     "expr": "{job=\"pod-logs\", app_kubernetes_io_instance=\"payment-api\"} | json | level=~\"ERROR|WARN\"",
+     "legendFormat": "__auto",
+     "queryType": "range",
+     "refId": "A"
+    }
+   ],
+   "title": "WARN / ERROR recentes",
+   "type": "logs"
+  },
+  {
+   "datasource": {
+    "type": "loki",
+    "uid": "loki"
+   },
+   "gridPos": {
+    "h": 12,
+    "w": 24,
+    "x": 0,
+    "y": 154
+   },
+   "id": 60,
+   "options": {
+    "dedupStrategy": "none",
+    "enableLogDetails": true,
+    "prettifyJSON": true,
+    "showCommonLabels": false,
+    "showLabels": false,
+    "showTime": true,
+    "sortOrder": "Descending",
+    "wrapLogMessage": true
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "loki",
+      "uid": "loki"
+     },
+     "derivedFields": [
+      {
+       "datasource": {
+        "type": "loki",
+        "uid": "loki"
+       },
+       "internal": true,
+       "matcherRegex": "\"correlationId\":\"([^\"]+)\"",
+       "matcherType": "regex",
+       "name": "CorrelationID",
+       "url": "/d/payment-api-logs/spring-payment-api-logs?orgId=1&from=${__from}&to=${__to}&var-corrId=${__value.raw}"
+      },
+      {
+       "datasource": {
+        "type": "tempo",
+        "uid": "tempo"
+       },
+       "matcherRegex": "\"trace_id\":\"([^\"]+)\"",
+       "matcherType": "regex",
+       "name": "TraceID",
+       "url": "/explore?left={\"datasource\":{\"type\":\"tempo\",\"uid\":\"tempo\"},\"queries\":[{\"refId\":\"A\",\"query\":\"${__value.raw}\",\"queryType\":\"traceql\"}],\"range\":{\"from\":\"now-6h\",\"to\":\"now\"}}"
+      }
+     ],
+     "editorMode": "code",
+     "expr": "{job=\"pod-logs\", app_kubernetes_io_instance=\"payment-api\"} | json | level=~\"$level\" |= \"$corrId\"",
+     "legendFormat": "__auto",
+     "queryType": "range",
+     "refId": "A"
+    }
+   ],
+   "title": "Logs (payment-api) — filtrar por nível e Correlation ID",
+   "type": "logs"
+  },
+  {
+   "datasource": {
+    "type": "loki",
+    "uid": "loki"
+   },
+   "gridPos": {
+    "h": 8,
+    "w": 24,
+    "x": 0,
+    "y": 166
+   },
+   "id": 61,
+   "options": {
+    "dedupStrategy": "none",
+    "enableLogDetails": true,
+    "prettifyJSON": true,
+    "showCommonLabels": false,
+    "showLabels": false,
+    "showTime": true,
+    "sortOrder": "Descending",
+    "wrapLogMessage": true
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "loki",
+      "uid": "loki"
+     },
+     "editorMode": "code",
+     "expr": "{job=\"pod-logs\", app_kubernetes_io_instance=\"payment-api\"} |= \"ledger entry posted\"",
+     "legendFormat": "__auto",
+     "queryType": "range",
+     "refId": "A"
+    }
+   ],
+   "title": "Lançamentos no ledger (ledger entry posted)",
+   "type": "logs"
+  }
+ ],
+ "links": [],
+ "style": "dark",
+ "options": {}
+}
