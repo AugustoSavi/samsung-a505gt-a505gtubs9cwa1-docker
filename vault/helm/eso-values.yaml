@@ -1,0 +1,18 @@
+# Values enxutos do External Secrets Operator para o Galaxy A50.
+# webhook/certController desligados: a conversão de CRD está desligada por
+# padrão no chart (crds.conversion.enabled=false) e o webhook de validação
+# é opcional — o apiserver valida os recursos pelo schema das CRDs. Isso
+# poupa 2 pods Go no aparelho. Instalar com vault/README.md (passo 2).
+replicaCount: 1
+installCRDs: true
+webhook:
+  create: false
+certController:
+  create: false
+resources:
+  requests:
+    cpu: 50m
+    memory: 128Mi
+  limits:
+    cpu: 500m
+    memory: 256Mi

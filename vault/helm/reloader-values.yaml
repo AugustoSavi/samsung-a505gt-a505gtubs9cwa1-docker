@@ -1,0 +1,12 @@
+# Values enxutos do Stakater Reloader para o Galaxy A50.
+# Reloader observa Secrets/ConfigMaps e reinicia Deployments com a
+# anotação reloader.stakater.com/auto="true" quando o objeto muda — é o
+# elo que faz a aplicação reler o Secret payment-db após cada rotação
+# feita pelo Vault + ESO. Instalar com vault/README.md (passo 3).
+resources:
+  requests:
+    cpu: 25m
+    memory: 32Mi
+  limits:
+    cpu: 200m
+    memory: 128Mi

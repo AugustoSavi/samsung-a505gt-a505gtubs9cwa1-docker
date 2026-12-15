@@ -1,0 +1,223 @@
+# HashiCorp Vault — cofre de segredos permanente do homelab (Galaxy A50).
+# Single-node, Raft sobre PVC local-path, namespace próprio "vault".
+# Sem NodePort/Ingress: o Vault só é acessível via ClusterIP dentro do
+# cluster (ESO) e por port-forward a partir do host no bootstrap/unseal.
+# Operação completa: vault/README.md neste repo.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: vault
+  labels:
+    app.kubernetes.io/name: vault
+---
+# ServiceAccount usado exclusivamente pelo Vault para validar (TokenReview)
+# os JWTs de ServiceAccount do Kubernetes no método de autenticação
+# "kubernetes" (usado pelo External Secrets Operator).
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: vault-token-reviewer
+  namespace: vault
+---
+# Role mínima do reviewer. NÃO usamos o system:auth-delegated do upstream:
+# ele não existe neste k3s (validação: kubectl auth can-i create
+# tokenreviews... -> "system:auth-delegated" not found).
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: vault-token-reviewer
+rules:
+  - apiGroups: ["authentication.k8s.io"]
+    resources: ["tokenreviews"]
+    verbs: ["create"]
+  - apiGroups: ["authorization.k8s.io"]
+    resources: ["subjectaccessreviews"]
+    verbs: ["create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: vault-token-reviewer
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: vault-token-reviewer
+subjects:
+  - kind: ServiceAccount
+    name: vault-token-reviewer
+    namespace: vault
+---
+# Token de longa duração do reviewer (o JWT fica só dentro da config do
+# Vault, criptografada no Raft). Um token projetado comum expiraria em
+# ~1h e quebraria todo login Kubernetes do ESO — por isso o Secret de
+# ServiceAccount. A SA só consegue criar TokenReviews (impacto mínimo).
+apiVersion: v1
+kind: Secret
+metadata:
+  name: vault-token-reviewer-token
+  namespace: vault
+  annotations:
+    kubernetes.io/service-account.name: vault-token-reviewer
+type: kubernetes.io/service-account-token
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: vault
+  namespace: vault
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: vault-config
+  namespace: vault
+data:
+  server.hcl: |
+    storage "raft" {
+      path = "/vault/data"
+    }
+    listener "tcp" {
+      address     = "0.0.0.0:8200"
+      tls_disable = true
+    }
+    disable_mlock = true
+    ui            = true
+    api_addr      = "http://vault.vault.svc.cluster.local:8200"
+    cluster_addr  = "http://vault.vault.svc.cluster.local:8201"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: vault-headless
+  namespace: vault
+  labels:
+    app.kubernetes.io/name: vault
+spec:
+  clusterIP: None
+  selector:
+    app.kubernetes.io/name: vault
+  ports:
+    - name: http
+      port: 8200
+      targetPort: http
+    - name: cluster
+      port: 8201
+      targetPort: cluster
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: vault
+  namespace: vault
+  labels:
+    app.kubernetes.io/name: vault
+spec:
+  selector:
+    app.kubernetes.io/name: vault
+  ports:
+    - name: http
+      port: 8200
+      targetPort: http
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: vault
+  namespace: vault
+  labels:
+    app.kubernetes.io/name: vault
+spec:
+  serviceName: vault-headless
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: vault
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: vault
+    spec:
+      serviceAccountName: vault
+      securityContext:
+        # UID 100 = usuário "vault" da imagem oficial. Nunca usar a faixa
+        # 10000-19999 (UIDs de app do Android não podem abrir socket).
+        runAsUser: 100
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        - name: init-data
+          image: busybox:1.36
+          imagePullPolicy: IfNotPresent
+          command: ["sh", "-c", "chown -R 100:1000 /vault/data"]
+          securityContext:
+            runAsUser: 0
+          volumeMounts:
+            - name: data
+              mountPath: /vault/data
+      containers:
+        - name: vault
+          image: hashicorp/vault:1.19.0
+          imagePullPolicy: IfNotPresent
+          # command sobrescreve o docker-entrypoint.sh da imagem, que tenta
+          # chown/setcap e morre com rootFS read-only sem capabilities.
+          # disable_mlock=true no server.hcl dispensa o setcap.
+          command: ["vault"]
+          args: ["server", "-config=/vault/config/server.hcl"]
+          env:
+            - name: VAULT_ADDR
+              value: "http://127.0.0.1:8200"
+            - name: HOME
+              value: "/vault/data"
+          ports:
+            - name: http
+              containerPort: 8200
+            - name: cluster
+              containerPort: 8201
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 384Mi
+          # /v1/sys/health retorna 501 com o Vault selado, o que derrubaria
+          # um probe HTTP. tcpSocket só exige a porta escutando: o ESO
+          # retenta quando o Vault volta do seal.
+          readinessProbe:
+            tcpSocket:
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            failureThreshold: 12
+          livenessProbe:
+            tcpSocket:
+              port: http
+            initialDelaySeconds: 60
+            periodSeconds: 20
+            failureThreshold: 3
+          volumeMounts:
+            - name: config
+              mountPath: /vault/config
+              readOnly: true
+            - name: data
+              mountPath: /vault/data
+      volumes:
+        - name: config
+          configMap:
+            name: vault-config
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        storageClassName: local-path
+        resources:
+          requests:
+            storage: 1Gi

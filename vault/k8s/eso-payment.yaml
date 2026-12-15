@@ -1,0 +1,70 @@
+# Ponte Vault -> Kubernetes para a Payment API.
+#
+# ClusterSecretStore "vault": como o ESO chega ao cofre. A autenticação é a
+# do próprio Kubernetes (sem token/senha de bootstrap): o Vault valida o
+# JWT da ServiceAccount external-secrets/external-secrets via TokenReview
+# e entrega um token filho com a policy do role "payment-db".
+#
+# ExternalSecret "payment-db" (namespace apps): copia as credenciais
+# geradas/rotacionadas pelo database engine do Vault (mount "database",
+# static role "payment-role" — credencial atual em
+# database/static-creds/payment-role; static-roles/* devolve só a
+# definição e creds/* é só para usuários dinâmicos) para o Secret que a
+# aplicação e o MariaDB já leem via envFrom/secretKeyRef. refreshInterval
+# reconcilia a cada 1m — quando o Vault rotaciona a senha, o ESO atualiza
+# o Secret e o Reloader (anotação no Deployment da payment) reinicia os
+# pods para relê-lo, mantendo curta a janela entre a troca no banco e o
+# restart (nessa janela só conexões novas do pool falham; as existentes
+# seguem abertas).
+apiVersion: external-secrets.io/v1
+kind: ClusterSecretStore
+metadata:
+  name: vault
+  labels:
+    app.kubernetes.io/name: vault-eso
+spec:
+  provider:
+    vault:
+      server: "http://vault.vault.svc.cluster.local:8200"
+      path: "database"
+      # version 1: sem o segmento /data/ de KV v2 — a URL vira
+      # /v1/database/static-roles/payment-role (database engine).
+      version: "v1"
+      auth:
+        kubernetes:
+          role: "payment-db"
+          serviceAccountRef:
+            name: external-secrets
+            namespace: external-secrets
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: payment-db
+  namespace: apps
+  labels:
+    app.kubernetes.io/name: payment-db
+spec:
+  refreshInterval: 1m
+  secretStoreRef:
+    name: vault
+    kind: ClusterSecretStore
+  target:
+    name: payment-db
+    creationPolicy: Owner
+    deletionPolicy: Retain
+    template:
+      engineVersion: v2
+      data:
+        DB_NAME: "payment"
+        DB_USER: "{{ .DB_USER }}"
+        DB_PASSWORD: "{{ .DB_PASSWORD }}"
+  data:
+    - secretKey: DB_USER
+      remoteRef:
+        key: static-creds/payment-role
+        property: username
+    - secretKey: DB_PASSWORD
+      remoteRef:
+        key: static-creds/payment-role
+        property: password

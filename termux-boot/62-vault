@@ -1,0 +1,32 @@
+#!/data/data/com.termux/files/usr/bin/bash
+# Termux:Boot - des-sela o Vault depois que o k3s sobe (ver 60-k3s).
+#
+# O Vault é a fonte dos segredos sincronizados pelo ESO; sem des-selar,
+# o Secret payment-db congela na última versão sincronizada (a aplicação
+# segue rodando com as credenciais em memória até o próximo restart).
+# Instale em ~/.termux/boot/62-vault (veja termux-boot/README.md).
+# O script efetivo vive em /data/vault/unseal.sh (cópia versionada em
+# vault/unseal.sh; chave em /data/vault/keys.json, root-only).
+
+set -u
+
+HOME_DIR=/data/data/com.termux/files/home
+PREFIX=/data/data/com.termux/files/usr
+SU="$PREFIX/bin/su"
+LOG="$HOME_DIR/vault-boot.log"
+
+exec >>"$LOG" 2>&1
+
+echo "=== $(date '+%F %T') 62-vault ==="
+
+if [ ! -x /data/vault/unseal.sh ]; then
+  echo "ERRO: /data/vault/unseal.sh ausente ou sem permissão de execução"
+  exit 1
+fi
+
+if "$SU" -c "/data/vault/unseal.sh"; then
+  echo "vault des-selado no boot"
+else
+  echo "ERRO: unseal falhou — veja /data/vault/portforward.log e o estado do pod vault-0"
+  exit 1
+fi

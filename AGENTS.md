@@ -28,6 +28,10 @@
   Detalhes e workarounds de rede/cgroups: ver `k3s/README.md` (seção "Workarounds").
 - **Zot:** HTTP sem TLS/auth, só LAN/tailnet, **nunca** expor na internet.
   Operação em `zot/README.md` deste repo.
+- **Vault + ESO + Reloader (permanente, desde 2026-12-15):** cofre do cluster
+  no namespace `vault` (Raft em PVC local-path, sem NodePort) com rotação
+  automática das senhas de banco; ESO (`external-secrets`) sincroniza o
+  Secret e o Reloader reinicia a app. Operação em `vault/README.md`.
 
 ## 2. Mapa pós-extração (três repositórios independentes)
 
@@ -51,8 +55,9 @@ Roteiro completo: `blue-green-deployment-simulation/EXTRACTION.md`
 (enquanto o workspace existir).
 
 O que **fica neste repo pai** (`home-server`): infra do celular —
-`k3s/`, `zot/`, `termux-boot/`, `pihole/`, `monitoring/` etc., incluindo o
-forwarder `k3s/router-forward.sh` e o hook `termux-boot/61-router-forward`.
+`k3s/`, `zot/`, `vault/`, `termux-boot/`, `pihole/`, `monitoring/` etc.,
+incluindo o forwarder `k3s/router-forward.sh` e os hooks
+`termux-boot/61-router-forward` e `termux-boot/62-vault`.
 
 Ao extrair, copie para cada repo o `README.md` da pasta correspondente
 (`app/README.md`, `charts/README.md`, `pipeline/README.md`) e este contexto
@@ -147,6 +152,41 @@ Toda app Spring deste homelab deve seguir:
   trilha é pulado **por design** (`TEST SUITE: None`) e quem valida é o teste
   do router. Não trate isso como falha.
 
+### 4.5 Cofre de segredos — Vault + ESO + Reloader (permanente)
+
+Detalhes operacionais completos em `vault/README.md` (deste repo). Resumo:
+
+- **Vault 1.19.0** single-node no namespace `vault`, Raft em PVC local-path,
+  ClusterIP-only (sem NodePort). Database engine com **static role**
+  `payment-role` (usuário `payment`, rotação **168h**; senha atual em
+  `database/static-creds/payment-role` — `static-roles/*` devolve só a
+  definição). Plugin usado: `mysql-database-plugin`.
+- **ESO 2.15.0** (`external-secrets`, webhook/cert-controller desligados):
+  ClusterSecretStore `vault` com auth Kubernetes (role `payment-db` →
+  SA `external-secrets`), `refreshInterval: 1m`, dono do Secret
+  `apps/payment-db` (`DB_USER/DB_NAME/DB_PASSWORD`). **Nunca criar/editar
+  esse Secret à mão.**
+- **Reloader** (chart 2.2.21): a payment tem
+  `reloader.stakater.com/auto: "true"` (`deploymentAnnotations` do chart
+  0.2.2+); cada sincronização do ESO reinicia o Deployment.
+- Senha do **root** do MariaDB separada, fora do Vault: Secret
+  `apps/payment-db-root`. Usuário de gestão do Vault no banco:
+  `vault_admin@%` (senha em `/data/vault/vault-admin.pw`).
+- Segredos do aparelho em `/data/vault/` (600, **nunca** no Git):
+  `keys.json`, `root-token`, `vault-admin.pw`. Perder `keys.json` =
+  perder o cofre — manter cópia offline. Boot des-sela via
+  `termux-boot/62-vault` → `/data/vault/unseal.sh`.
+- Quirks já validados (não redescobrir): entrypoint da imagem do Vault
+  morre com rootFS read-only (`command: ["vault"]`); probes tcpSocket
+  (health devolve 501 selado); **não existe** `system:auth-delegated`
+  neste k3s (ClusterRole dedicada `vault-token-reviewer`); JWT do reviewer
+  mora na config do Vault via Secret de SA de longa duração — um token
+  de 1h quebraria o ESO depois da expiração; provider do ESO com
+  `version: "v1"` (sem `/data/` na URL).
+- Rotação sob demanda: `PUT database/rotate-role/payment-role` (ver
+  `vault/README.md`); o ciclo completo Vault→ESO→Secret→Reloader→pod foi
+  validado em 2026-12-15 (rotação forçada + ciclo seal/unseal).
+
 ## 5. HPA por CPU (estado atual)
 
 - Pré-requisito: **metrics-server** no `kube-system`. Neste k3s ele **não** vem
@@ -221,6 +261,9 @@ Toda app Spring deste homelab deve seguir:
   summary). Nada de `.ssh`, kubeconfig ou `.git` dentro deles.
 - Gate de segurança **bloqueante** (`HIGH,CRITICAL`) por padrão; exceção só com
   justificativa e prazo registrados, nunca silenciosa.
+- Secret `payment-db` é mantido pelo ESO a partir do Vault (§4.5): nunca
+  criar/editar à mão nem imprimir valores; idem para `keys.json`/`root-token`
+  em `/data/vault`.
 - Zot/k3s expostos somente na LAN/tailnet. Se um dia houver exposição externa,
   será via mecanismo dedicado (não abrir porta do node).
 
@@ -259,6 +302,9 @@ Toda app Spring deste homelab deve seguir:
 - HPA ativo 1→2 @70% CPU nas duas trilhas; metrics-server v0.9.1 manual.
 - Acesso externo validado: `http://galaxy-a50:30081/ping` → `pong`;
   `/whoami` → `pong from spring-app-green-<rs>-<pod>`.
+- **Atualização 2026-12-15 (cofre):** Vault+ESO+Reloader permanentes (§4.5);
+  `payment-db` sincronizado do Vault (rotação 168h), root separado em
+  `payment-db-root`, ciclo completo de rotação e seal/unseal validados.
 
 ## 11. Checklist — subir uma nova aplicação Spring
 
@@ -288,6 +334,10 @@ Toda app Spring deste homelab deve seguir:
 | Trivy bloqueando HIGH/CRITICAL | Base Alpine ou deps Java desatualizadas | `apk upgrade` no runtime; subir Spring Boot/deps e reescanear |
 | OOMKilled/reinícios sob HPA | Réplicas demais p/ RAM (§5) | `maxReplicas: 2` só na ativa; reduzir requests |
 | `kubectl top` = "Metrics API not available" | metrics-server ausente (§5) | Instalar conforme §5 |
+| ESO `SecretSyncedError` com 403 no login Kubernetes | TokenReview sem permissão (§4.5) | Conferir ClusterRole `vault-token-reviewer` (`kubectl auth can-i create tokenreviews...`) e o Secret do reviewer |
+| ESO `cannot find secret data for key: "password"` | lendo `static-roles/*` ou `creds/*` | Path certo: `static-creds/payment-role` + provider `version: "v1"` |
+| Credencial do banco congelada após reboot do celular | Vault selado (hook 62 não rodou) | `~/.termux/boot/62-vault` + `su -c /data/vault/unseal.sh`; ver `vault/README.md` |
+| Pod não reinicia após rotação da senha | anotação do Reloader ausente | `deploymentAnnotations` no Deployment; log do Reloader `Changes detected in 'payment-db'` |
 
 ## 13. Backlog de evoluções (só quando justificadas)
 

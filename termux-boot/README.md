@@ -11,6 +11,8 @@ serviços deste repositório e o k3s após reiniciar o celular:
 | `40-pihole` | Sobe o Pi-hole (`~/pihole`). |
 | `50-zot` | Sobe o Zot Registry com dashboard web (`~/zot`). |
 | `60-k3s` | Espera o Wi-Fi, inicia o k3s nativo (`/data/k3s/run-k3s.sh`) e aguarda o nó `Ready`. |
+| `61-router-forward` | Sobe o forwarder socat `30081 -> 30080` da spring-router (ver [`../k3s/router-forward.sh`](../k3s/router-forward.sh)). |
+| `62-vault` | Des-sela o Vault via `/data/vault/unseal.sh` depois que o k3s sobe (ver [`../vault/README.md`](../vault/README.md)). |
 
 O `start-docker.sh` é chamado pelo `10-dockerd` e também pode ser executado
 manualmente. O `60-k3s` depende dos scripts instalados em `/data/k3s` — veja
@@ -53,6 +55,8 @@ cp ~/termux-boot/10-dockerd \
    ~/termux-boot/40-pihole \
    ~/termux-boot/50-zot \
    ~/termux-boot/60-k3s \
+   ~/termux-boot/61-router-forward \
+   ~/termux-boot/62-vault \
    ~/.termux/boot/
 chmod 700 ~/start-docker.sh ~/.termux/boot/*
 ```
@@ -95,6 +99,7 @@ su -c 'k3s kubectl get nodes,pods -A'
 | `~/pihole/pihole.log` | Saída do `docker compose up` do Pi-hole. |
 | `~/zot/zot.log` | Saída do `docker compose up` do Zot. |
 | `~/k3s-boot.log` | Saída do `60-k3s` (espera do Wi-Fi e do nó `Ready`). |
+| `~/vault-boot.log` | Saída do `62-vault` (unseal do Vault no boot). |
 | `/data/k3s/k3s.log` | Log do servidor k3s (root). |
 
 ## Observações
