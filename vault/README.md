@@ -75,7 +75,9 @@ operacional e nenhum pod existente foi reiniciado por pressão de memória.
 
 Arquivos em `/data/vault` (todos 600, do dispositivo — nenhum no Git):
 `keys.json`, `root-token`, `vault-admin.pw`, `unseal.sh`, `setup-vault.sh`,
-`separate-root-password.sh`, `portforward.pid/log`.
+`separate-root-password.sh`, `setup-payment-security-secrets.sh`,
+`payment-api-key`, `redis-password`, `portforward.pid/log`. Inclua
+`payment-api-key`/`redis-password` na cópia offline do cofre.
 
 ## Operação do dia a dia
 
@@ -118,6 +120,35 @@ Notas de comportamento:
   Nunca usar o root como static role do Vault (o Vault perderia o acesso
   de gestão ao girar a própria senha-mestra).
 
+## Segurança da aplicação: API key, Redis AUTH e least-privilege
+
+Além da senha do banco, o Vault guarda no **KV v2** (mount `secret`):
+
+- `secret/payment-api` → campo `api_key_sha256`: SHA-256 da chave que os
+  clientes enviam no header `X-API-Key` para `/ledger/**`. A aplicação
+  compara o hash apresentado contra esse valor em tempo constante
+  (Spring Security stateless); sem hash válido configurado, responde 401.
+  A chave crua **nunca** vai para o cluster/Git: fica só em
+  `/data/vault/payment-api-key` (600, no aparelho) e com o operador/Karate.
+- `secret/redis` → campo `password`: senha do Redis (`--requirepass`).
+  A aplicação lê o Secret `redis-auth` via envFrom e autentica no Redis.
+
+O script `setup-payment-security-secrets.sh` (copiar para `/data/vault`,
+rodar como root) gera os dois valores uma única vez nos arquivos 600,
+grava hash+senha no KV e amplia a policy `eso-payment` — sem imprimir
+nenhum valor. Os ExternalSecrets `payment-api`/`redis-auth` do
+`eso-payment.yaml` sincronizam os Secrets `apps/payment-api` e
+`apps/redis-auth`; o Reloader reinicia payment e Redis quando mudam.
+Rotação da chave de API: apagar `/data/vault/payment-api-key` e rodar o
+script de novo (hash novo no KV → ESO → restart). Para sobreposição
+durante a troca, o campo aceita vários hashes separados por vírgula/espaço.
+
+O usuário `payment` do MariaDB foi reduzido a **`SELECT, INSERT`** em
+`payment.*` (`V2__app_least_privilege.sql` do ddl-dml, aplicada como
+root): a app é append-only, então `DROP`/`ALTER`/`UPDATE`/`DELETE` saem
+do escopo da credencial rotacionada pelo Vault. A rotação da senha não
+altera os grants.
+
 ## Instalação (ordem — já executada aqui; serve como rebuild)
 
 Pré-requisitos: k3s de pé, MariaDB no ar com a senha antiga (root = app),
@@ -151,8 +182,12 @@ para a API, como no pipeline).
    unseal, auth kubernetes, `vault_admin`, conexão `mariadb`, static role
    com rotação de 168h — a senha da aplicação muda **neste momento** —,
    audit log). Roda idempotente; cada execução reaplica auth/polices/roles.
+   Em seguida, `bash /data/vault/setup-payment-security-secrets.sh`
+   (KV v2 com hash da chave de API + senha do Redis; valores gerados
+   uma vez em arquivos 600, nunca impressos).
 5. **ESO**: `kubectl apply -f vault/k8s/eso-payment.yaml`. O ESO adota o
-   Secret `payment-db` existente (ownerRef) e passa a mantê-lo.
+   Secret `payment-db` existente (ownerRef) e passa a mantê-lo, além de
+   criar `payment-api` e `redis-auth` a partir do KV.
 6. **Reloader na aplicação**: garantir a anotação no Deployment da payment
    (chart 0.2.2+: `deploymentAnnotations` nos values da app) e reiniciar
    uma vez (`rollout restart`) para o pod nascer já com a senha sincronizada.
@@ -175,6 +210,10 @@ em `payment-db`).
 | ESO: URL com `/data/` (`database/data/...`) e 403 | provider assumindo KV v2 | `version: "v1"` no provider Vault (já no manifesto) |
 | Vault selado após reboot do aparelho | hook 62 não instalado / `/data/vault/unseal.sh` ausente | conferir `~/.termux/boot/62-vault` e `~/vault-boot.log`; rodar o unseal à mão |
 | Secret sincronizado, mas pod não reinicia | anotação `reloader.../auto` ausente no Deployment | conferir no chart/values; ver log do Reloader (`Changes detected in 'payment-db'`) |
+| ESO `payment-api`/`redis-auth` com 403 | policy `eso-payment` sem os paths KV | rodar `setup-payment-security-secrets.sh` (regrava a policy com `secret/data/...`) |
+| Tudo em `/ledger/**` devolve 401 | `PAYMENT_API_KEY_SHA256` ausente/inválido no pod, ou cliente sem `X-API-Key` | conferir as chaves (não os valores) do Secret `payment-api` e o restart após o sync |
+| Erros de AUTH no Redis após a troca | app e Redis em senhas diferentes durante o rollout | aguardar os dois restarts do Reloader; conferir `envFrom` dos dois Deployments |
+| DDL como `payment` falha após o V2 | least-privilege é só DML (`SELECT, INSERT`) | aplicar schema como root; a app nunca precisa de DDL |
 | `Access denied` no log da app por ~1 min após rotação | janela Vault→ESO→restart | esperado; some sozinho. Se persistir, conferir o relogio/refresh do ExternalSecret |
 
 ## Validação executada (2026-12-15, resultados reais)
@@ -194,3 +233,20 @@ em `payment-db`).
 - Root separado: `root@'%'` e `root@localhost` alterados, Secret
   `payment-db-root` distinto, MariaDB Ready com o manifesto novo,
   payment respondendo antes/depois.
+- **API key + Redis AUTH + least-privilege (2026-12-15)**: mount KV v2
+  `secret` criado; `setup-payment-security-secrets.sh` gerou
+  `/data/vault/payment-api-key` e `/data/vault/redis-password` (600, sem
+  imprimir valores — cópias conferidas por hash no backup offline
+  `cofre-galaxy-a50/`, fora do Git), gravou só o SHA-256 da chave e a
+  senha do Redis no Vault e ampliou a policy `eso-payment`. ESO:
+  `payment-api` e `redis-auth` em `SecretSynced`. `V2__app_least_privilege.sql`
+  aplicada como root — grants de `payment.*` = só `INSERT`/`SELECT`.
+  Imagem `payment-api:local-security-20261215` implantada (Helm rev. 4,
+  `helm test` OK, sem log de senha gerada do Boot); Redis novo sem AUTH
+  responde `NOAUTH Authentication required`. Ao vivo via túnel ao
+  NodePort 30082: `/ping`/`/whoami` 200 públicos; `/ledger/balance` sem
+  chave e com chave errada → 401 `invalid_api_key` (header
+  `WWW-Authenticate: ApiKey`); com a chave do operador → 200. Karate
+  contra o pod vivo: **11/11 cenários verdes** (POSTs INSERT + saldo/
+  extrato com Redis AUTH); zero ocorrências da chave crua nos
+  logs/relatórios da execução.

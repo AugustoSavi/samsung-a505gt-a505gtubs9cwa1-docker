@@ -149,7 +149,9 @@ PY
 log "auth/kubernetes configurado (TokenReview)"
 
 # --- 4. Policy + role do ESO ----------------------------------------------
-printf '%s' '{"policy":"path \"database/static-creds/payment-role\" {\n  capabilities = [\"read\"]\n}\n"}' \
+# Inclui os paths KV das chaves de API/senha do Redis (eso-payment.yaml):
+# setup-payment-security-secrets.sh regrava exatamente esta policy.
+printf '%s' '{"policy":"path \"database/static-creds/payment-role\" {\n  capabilities = [\"read\"]\n}\npath \"secret/data/payment-api\" {\n  capabilities = [\"read\"]\n}\npath \"secret/data/redis\" {\n  capabilities = [\"read\"]\n}\n"}' \
   | vault_api PUT /sys/policies/acl/eso-payment "$TOKEN" >/dev/null
 printf '%s' '{"bound_service_account_names":["external-secrets"],"bound_service_account_namespaces":["external-secrets"],"token_policies":["eso-payment"],"token_ttl":"1h","token_max_ttl":"24h"}' \
   | vault_api PUT /auth/kubernetes/role/payment-db "$TOKEN" >/dev/null

@@ -16,6 +16,13 @@
 # pods para relê-lo, mantendo curta a janela entre a troca no banco e o
 # restart (nessa janela só conexões novas do pool falham; as existentes
 # seguem abertas).
+#
+# ClusterSecretStore "vault-kv" + ExternalSecrets "payment-api" e
+# "redis-auth": a partir do KV v2 (mount "secret", gravado por
+# setup-payment-security-secrets.sh) — o hash SHA-256 da chave de API do
+# ledger e a senha do Redis. Ambos os Secrets são lidos pela aplicação
+# via envFrom (e redis-auth também pelo Deployment do Redis); o Reloader
+# reinicia os Deployments anotados quando eles mudam.
 apiVersion: external-secrets.io/v1
 kind: ClusterSecretStore
 metadata:
@@ -67,4 +74,68 @@ spec:
     - secretKey: DB_PASSWORD
       remoteRef:
         key: static-creds/payment-role
+        property: password
+---
+apiVersion: external-secrets.io/v1
+kind: ClusterSecretStore
+metadata:
+  name: vault-kv
+  labels:
+    app.kubernetes.io/name: vault-eso
+spec:
+  provider:
+    vault:
+      server: "http://vault.vault.svc.cluster.local:8200"
+      path: "secret"
+      # KV v2: a URL vira /v1/secret/data/<key>.
+      version: "v2"
+      auth:
+        kubernetes:
+          role: "payment-db"
+          serviceAccountRef:
+            name: external-secrets
+            namespace: external-secrets
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: payment-api
+  namespace: apps
+  labels:
+    app.kubernetes.io/name: payment-api
+spec:
+  refreshInterval: 1m
+  secretStoreRef:
+    name: vault-kv
+    kind: ClusterSecretStore
+  target:
+    name: payment-api
+    creationPolicy: Owner
+    deletionPolicy: Retain
+  data:
+    - secretKey: PAYMENT_API_KEY_SHA256
+      remoteRef:
+        key: payment-api
+        property: api_key_sha256
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: redis-auth
+  namespace: apps
+  labels:
+    app.kubernetes.io/name: redis-auth
+spec:
+  refreshInterval: 1m
+  secretStoreRef:
+    name: vault-kv
+    kind: ClusterSecretStore
+  target:
+    name: redis-auth
+    creationPolicy: Owner
+    deletionPolicy: Retain
+  data:
+    - secretKey: REDIS_PASSWORD
+      remoteRef:
+        key: redis
         property: password

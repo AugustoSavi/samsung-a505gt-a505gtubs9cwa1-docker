@@ -172,8 +172,19 @@ Detalhes operacionais completos em `vault/README.md` (deste repo). Resumo:
 - Senha do **root** do MariaDB separada, fora do Vault: Secret
   `apps/payment-db-root`. Usuário de gestão do Vault no banco:
   `vault_admin@%` (senha em `/data/vault/vault-admin.pw`).
+- **Chave de API + Redis AUTH (desde 2026-12-15):** Vault KV v2 guarda
+  `secret/payment-api` (campo `api_key_sha256`) e `secret/redis` (campo
+  `password`); o ESO (`vault-kv`) sincroniza `apps/payment-api` e
+  `apps/redis-auth`. A payment exige `X-API-Key` em `/ledger/**`
+  comparando o SHA-256 apresentado em tempo constante (401 fail-closed;
+  `/ping`/`/whoami`/actuator públicos, resto deny-by-default) e o Redis
+  exige `--requirepass`. A chave crua e a senha do Redis ficam só em
+  `/data/vault/payment-api-key`/`redis-password` (600) + backup offline —
+  nunca no cluster/Git. Usuário `payment` do MariaDB só tem
+  `SELECT, INSERT` em `payment.*` (V2 aplicada como root; DDL só root).
 - Segredos do aparelho em `/data/vault/` (600, **nunca** no Git):
-  `keys.json`, `root-token`, `vault-admin.pw`. Perder `keys.json` =
+  `keys.json`, `root-token`, `vault-admin.pw`, `payment-api-key`,
+  `redis-password`. Perder `keys.json` =
   perder o cofre — manter cópia offline. Boot des-sela via
   `termux-boot/62-vault` → `/data/vault/unseal.sh`.
 - Quirks já validados (não redescobrir): entrypoint da imagem do Vault
@@ -261,9 +272,10 @@ Detalhes operacionais completos em `vault/README.md` (deste repo). Resumo:
   summary). Nada de `.ssh`, kubeconfig ou `.git` dentro deles.
 - Gate de segurança **bloqueante** (`HIGH,CRITICAL`) por padrão; exceção só com
   justificativa e prazo registrados, nunca silenciosa.
-- Secret `payment-db` é mantido pelo ESO a partir do Vault (§4.5): nunca
-  criar/editar à mão nem imprimir valores; idem para `keys.json`/`root-token`
-  em `/data/vault`.
+- Secrets `payment-db`, `payment-api` e `redis-auth` são mantidos pelo
+  ESO a partir do Vault (§4.5): nunca criar/editar à mão nem imprimir
+  valores; idem para `keys.json`/`root-token`/`payment-api-key`/
+  `redis-password` em `/data/vault`.
 - Zot/k3s expostos somente na LAN/tailnet. Se um dia houver exposição externa,
   será via mecanismo dedicado (não abrir porta do node).
 
@@ -305,6 +317,12 @@ Detalhes operacionais completos em `vault/README.md` (deste repo). Resumo:
 - **Atualização 2026-12-15 (cofre):** Vault+ESO+Reloader permanentes (§4.5);
   `payment-db` sincronizado do Vault (rotação 168h), root separado em
   `payment-db-root`, ciclo completo de rotação e seal/unseal validados.
+- **Atualização 2026-12-15 (segurança da payment):** imagem
+  `payment-api:local-security-20261215` no ar com API key por SHA-256
+  (`/ledger/**` 401 sem/errada, 200 com a chave do operador; probes
+  públicos), Redis com AUTH (`NOAUTH` sem senha), MariaDB `payment` só
+  com `SELECT, INSERT`; ESO `payment-api`/`redis-auth` em `SecretSynced`
+  e Karate contra o pod vivo 11/11 verde. Detalhes em `vault/README.md`.
 
 ## 11. Checklist — subir uma nova aplicação Spring
 
